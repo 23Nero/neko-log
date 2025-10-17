@@ -124,21 +124,21 @@ proc checkLogType {filename} {
 
 proc reloadProc {} {
     global LogType runDir
-    set readingDir "$runDir/reading"
+    set typesDir "$runDir/core/log/types"
     if {"$LogType" == "none"} {
-        source $readingDir/readLog_none.tcl
+        source $typesDir/none.tcl
     } elseif {"$LogType" == "time"} {
-        source $readingDir/readLog_time.tcl
+        source $typesDir/time.tcl
     } elseif {"$LogType" == "time_eclipse"} {
-        source $readingDir/readLog_time_eclipse.tcl
+        source $typesDir/time_eclipse.tcl
     } elseif {"$LogType" == "studio"} {
-        source $readingDir/readLog_studio.tcl
+        source $typesDir/studio.tcl
     } elseif {"$LogType" == "long"} {
-        source $readingDir/readLog_long.tcl
+        source $typesDir/long.tcl
     } elseif {"$LogType" == "threadtime"} {
-        source $readingDir/readLog_threadtime.tcl
+        source $typesDir/threadtime.tcl
     } elseif {"$LogType" == "brief"} {
-        source $readingDir/readLog_brief.tcl
+        source $typesDir/brief.tcl
     }
     puts "reload proc readLog for logtype: $LogType"
 }

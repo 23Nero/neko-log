@@ -2,7 +2,7 @@ Set ws = CreateObject("Wscript.Shell")
 
 Set objFso = CreateObject("Scripting.FileSystemObject")
 
-Const SETUP_BATCH = "src\setup_path_for_windows.bat"
+Const SETUP_BATCH = "tools\setup_path_for_windows.bat"
 Const RUN_BATCH = "src\logcatch.bat"
 
 If objFso.FileExists(SETUP_BATCH) Then

@@ -1,0 +1,34 @@
+# Generated path files (created by setup_path_for_windows.bat)
+src/awk_path.list
+src/bash_path.list
+src/wish_path.list
+src/path.list
+src/logcatch.bat
+
+# User state files
+.logcatch/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Log files
+*.log
+
+# Temporary files
+*.tmp
+path_list.tmp
+

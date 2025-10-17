@@ -57,12 +57,12 @@ To launch app
 Linux/Mac user
 - `git clone https://github.com/pikey8706/LogCatch.git`
 - open LogCatch folder.
-- Just W-click [runOnShell].
+- Just W-click [launchers/runOnShell].
 <pre>
 #on terminal.
-$ ./runOnShell
+$ ./launchers/runOnShell
 #or
-$ wish src/LogCatch.tcl --dir src
+$ wish src/main.tcl --dir src
 </pre>
 
 Windows user
@@ -72,7 +72,7 @@ or
 - Download zip file: https://github.com/pikey8706/LogCatch/archive/master.zip
 - unzip LogCatch-master.zip
 - open LogCatch-master folder.
-- Just W-click [LogCatch_winLauncher.vbs]. This automatically resolve path for wish/bash/awk in msys-git windows enviroment.
+- Just W-click [launchers/LogCatch_winLauncher.vbs]. This automatically resolve path for wish/bash/awk in msys-git windows enviroment.
 - Please create shortcut lancher by yourself.
 
 To see log from devices after app launched, do below please.
@@ -81,7 +81,7 @@ To see log from devices after app launched, do below please.
  devices name will list in "Source:".
 - click Device name then log will be shown in window.
 
-![ScreenShot](https://raw.github.com/pikey8706/LogCatch/master/screenshot_on_mac.png)
+![ScreenShot](https://raw.github.com/pikey8706/LogCatch/master/docs/screenshot_on_mac.png)
 
 Author:
 Hirohito Sasaki

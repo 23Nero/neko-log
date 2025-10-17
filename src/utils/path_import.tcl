@@ -1,9 +1,12 @@
+global runDir PLATFORM
 
 set PATH_LIST "$runDir/path.list"
 # set PATH_LIST "$env(HOME)/.logcatch/path.list"
 
 set PATH_SEPARATOR ":"
-if {$PLATFORM == "windows"} {
+if {[info exists PLATFORM] && $PLATFORM == "windows"} {
+    set PATH_SEPARATOR ";"
+} elseif {$::tcl_platform(platform) == "windows"} {
     set PATH_SEPARATOR ";"
 }
 

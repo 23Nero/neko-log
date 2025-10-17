@@ -67,7 +67,7 @@ fi
 
 if [ "$inBG" -eq 1 ]
 then
-    $WISH_PATH $cwd/src/LogCatch.tcl --dir $cwd/src &
+    $WISH_PATH $cwd/src/main.tcl --dir $cwd/src &
 else
-    $WISH_PATH $cwd/src/LogCatch.tcl --dir $cwd/src
+    $WISH_PATH $cwd/src/main.tcl --dir $cwd/src
 fi

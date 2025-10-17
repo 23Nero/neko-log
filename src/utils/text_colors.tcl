@@ -30,10 +30,8 @@ proc load_text_color_tags {filename} {
 set configDir "config"
 set configFile "text_color_tags.list"
 set separator "/"
-#if {$PLATFORM == "windows"} {
-#   set separator "¥"
-#}
 
+# Calculate config path relative to runDir (which should be src/)
 set configPath "${runDir}${separator}..${separator}${configDir}${separator}${configFile}"
 
 load_text_color_tags $configPath

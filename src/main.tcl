@@ -1,0 +1,150 @@
+#!/bin/sh
+# \
+exec wish "$0" -- "$@"
+
+# LogCatch - Log viewer for Linux/Mac/Windows
+# Main entry point (refactored structure)
+
+# Parse command line arguments
+set runDir [pwd]
+foreach {opt val} $argv {
+    if {"$opt" == "--dir"} {
+        set runDir $val
+    }
+}
+
+puts "LogCatch starting..."
+puts "Run directory: $runDir"
+
+# Source core modules first
+source $runDir/core/constants.tcl
+source $runDir/core/state.tcl
+source $runDir/core/config.tcl
+source $runDir/core/app.tcl
+
+# Initialize application
+::LogCatch::init $runDir
+
+# Source utilities
+source $runDir/utils/path_import.tcl
+
+# Source encoding module  
+source $runDir/core/encoding/definitions.tcl
+
+# Source log type detector
+source $runDir/core/log/types/detector.tcl
+
+# ===================================================================
+# TEMPORARY: Map namespace values to globals for backward compatibility
+# ===================================================================
+
+global AppName SDK_PATH ADB_PATH NO_ADB CONST_MODEL CONST_VERSION
+global CONST_DEFAULT_ENCODING CONST_DEFAULT_LOGLEVEL
+global Devices Device Fd AutoSaveDeviceLog AutoSaveFileName
+global HOME_PATH AutoSaveDirectory AutoSaveProcessId
+global LoadFile LoadFiles LoadedFiles LoadFileMode
+global LineCount statusOne statusTwo status3rd
+global MaxRow TrackTail WrapMode OS PLATFORM
+global WaitingLabel WaitingFd ReadingLabel EOFLabel
+global Encoding ProcessPackageList ProcessFilters ProcessFiltersOld
+global ProcessFilterExpression FilterDeadProcess ProcessAndOrTag
+global ProcessTagFilter TagFilter IgnoreCaseFilter UseGnuAwk
+global LogView LastLogLevel Win PollingUpdateTask Loading
+global NextFiles NextDevice LoadBufferSize
+global eFilter iFilter sWord sIdx sIndex pIndex sDir sCnt
+global AUTO_HIGHLIGHT_DELAY LastKeyPress trackTailTask Editor
+global ClearAuto MenuFace LogViewFontName LogViewFontSize
+global LogLevels LogLevelsLong LogLevel LogType LogTypes
+global LogLevelTags TextColorTags TextViewColorOptions
+global HighlightWord hWord wProcessFilter wProcessAndOr
+
+# Map constants
+set AppName [::LogCatch::Constants::get APP_NAME]
+set CONST_MODEL [::LogCatch::Constants::get CONST_MODEL]
+set CONST_VERSION [::LogCatch::Constants::get CONST_VERSION]
+set CONST_DEFAULT_ENCODING [::LogCatch::Constants::get DEFAULT_ENCODING]
+set CONST_DEFAULT_LOGLEVEL [::LogCatch::Constants::get DEFAULT_LOGLEVEL]
+set MaxRow [::LogCatch::Constants::get MAX_ROW]
+set LoadBufferSize [::LogCatch::Constants::get LOAD_BUFFER_SIZE]
+set AUTO_HIGHLIGHT_DELAY [::LogCatch::Constants::get AUTO_HIGHLIGHT_DELAY]
+set WaitingLabel [::LogCatch::Constants::get WAITING_LABEL]
+set ReadingLabel [::LogCatch::Constants::get READING_LABEL]
+set EOFLabel [::LogCatch::Constants::get EOF_LABEL]
+
+set OS $::LogCatch::OS
+set PLATFORM $::LogCatch::PLATFORM
+
+# Initialize from state
+set Devices ""
+set Device ""
+set LoadFile ""
+set LoadFiles ""
+set LoadedFiles ""
+set LoadFileMode 0
+set Fd ""
+set LineCount 0
+set Loading 0
+set LogType "none"
+set LastLogLevel "V"
+set Encoding $CONST_DEFAULT_ENCODING
+set eFilter ""
+set iFilter ""
+set ProcessFilters ""
+set ProcessFiltersOld ""
+set ProcessFilterExpression ""
+set FilterDeadProcess 1
+set ProcessAndOrTag "or"
+set TagFilter ""
+set IgnoreCaseFilter 0
+set sWord ""
+set sIndex 1.0
+set TrackTail 0
+set WrapMode "none"
+set MenuFace "button"
+set LogViewFontName "TkFixedFont"
+set LogViewFontSize 10
+set SDK_PATH $env(HOME)
+set ADB_PATH ""
+set NO_ADB 0
+set Editor [::LogCatch::State::get Config Editor]
+set AutoSaveDeviceLog 0
+set HOME_PATH [regsub -all {\\} $env(HOME) {/}]
+set AutoSaveDirectory "$HOME_PATH/${AppName}_AutoSavedDeviceLogs"
+set AutoSaveFileName ""
+set AutoSaveProcessId ""
+set WaitingFd ""
+set PollingUpdateTask ""
+set trackTailTask ""
+set NextFiles ""
+set NextDevice ""
+set Win "."
+set sIdx 0
+set pIndex 0.0
+set sDir "-forward"
+set sCnt 0
+set LastKeyPress ""
+set ClearAuto "none"
+set ProcessPackageList ""
+set UseGnuAwk [::LogCatch::State::get Config UseGnuAwk]
+
+# Initialize UI status variables
+set statusOne .b.1
+set statusTwo .b.2
+set status3rd .b.3
+
+# Initialize arrays
+array set LogLevel {}
+set LogLevel(selected) "Verbose"
+array set hWord {}
+array set HighlightWord {}
+
+# Load UI
+puts "Loading UI..."
+source $runDir/ui/main_window.tcl
+
+# Load remaining procedures from LogCatch.tcl (everything after line 134)
+puts "Loading core procedures..."
+source $runDir/LogCatch.tcl
+
+puts "LogCatch loaded successfully!"
+

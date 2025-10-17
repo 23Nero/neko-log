@@ -1,137 +1,26 @@
-#!/bin/sh
-# \
-exec wish "$0" -- "$@"
+# ===================================================================
+# LogCatch.tcl - LEGACY PROCEDURES FILE
+# ===================================================================
+# This file now contains only procedures, no initialization code.
+# Initialization is handled by main.tcl
+# 
+# NOTE: This file will be gradually refactored into modules:
+#   - Device operations -> core/devices/
+#   - File operations -> core/files/
+#   - Log reading -> core/log/
+#   - UI dialogs -> ui/dialogs/
+# ===================================================================
 
-set runDir [pwd]
-foreach {opt val} $argv {
-    if {"$opt" == "--dir"} {
-        set runDir $val
-    }
-}
+# The following code has been moved to main.tcl and core modules:
+# - Global variables initialization
+# - importPath.tcl sourcing
+# - setEditor() and checkGnuAwk() -> moved to core/app.tcl
+# - ui/windows.tcl sourcing -> now ui/main_window.tcl sourced in main.tcl
 
-# globals
-set AppName "LogCatch"
-set SDK_PATH "$env(HOME)"
-set ADB_PATH ""
-set NO_ADB 0
-set CONST_MODEL "ro.product.model"
-set CONST_VERSION "ro.build.version.release"
-set CONST_DEFAULT_ENCODING "utf-8"
-set CONST_DEFAULT_LOGLEVEL "V"
-set Devices ""
-set Device ""
-set Fd ""
-set AutoSaveDeviceLog 0; # default: 0
-set AutoSaveFileName ""
-set HOME_PATH [regsub -all {\\} $env(HOME) {/}]; # } switch windows path to unix path
-set AutoSaveDirectory "$HOME_PATH/${AppName}_AutoSavedDeviceLogs"
-set AutoSaveProcessId ""
-set LoadFile ""
-set LoadFiles ""
-set LoadedFiles ""
-set LoadFileMode 0; # 0: Load file one shot, 1: load file incrementaly
-set LineCount 0
-set statusOne .b.1
-set statusTwo .b.2
-set status3rd .b.3
-set MaxRow 2500
-set TrackTail 0
-set WrapMode none
-set OS $tcl_platform(os)
-set PLATFORM $tcl_platform(platform)
-# set StartLabel "--- Start Viewing Log ---\n"
-# set EndLabel "--- End Of File reached ---\n"
-set WaitingLabel "Waiting..."
-set WaitingFd ""
-set ReadingLabel "Reading..."
-set EOFLabel "End Of File"
-set Encoding $CONST_DEFAULT_ENCODING
-set ProcessPackageList ""
-set ProcessFilters ""
-set ProcessFiltersOld ""
-set ProcessFilterExpression ""
-set FilterDeadProcess 1; # 0: none, 1: only the latest dead process, -1: all the dead processes
-set ProcessAndOrTag "or"
-set ProcessTagFilter ""
-set TagFilter ""
-set IgnoreCaseFilter 0
-set UseGnuAwk 0
-set LogView ""
-set LastLogLevel "V"
-set Win "."
-set PollingUpdateTask ""
-set Loading 0
-set NextFiles ""
-set NextDevice ""
-set LoadBufferSize 2048
-
-# Filter
-set eFilter ""
-set iFilter ""
-# Search
-set sWord ""
-set sIdx 0
-set sIndex 1.0
-set pIndex 0.0
-set sDir -forward
-set sCnt 0
-# Highlight
-set AUTO_HIGHLIGHT_DELAY 1111
-
-set LastKeyPress ""
-
-# Update
-set trackTailTask ""
-
-# Editor
-set Editor ""
-
-# Clear Auto
-set ClearAuto none
-
-# Menu Face
-set MenuFace button; # bar button both
-
-# Font fot logview
-set LogViewFontName TkFixedFont
-if {$OS == "Darwin"} {
-    proc tk::mac::Quit {} {
-        safeQuit
-    }
-    set LogViewFontName systemSystemFont
-}
-
-# import essential command path
-source $runDir/importPath.tcl
-
-proc setEditor {} {
-    global Editor OS
-    # first check EDITOR env
-    if {[info exist env(EDITOR)] && $env(EDITOR) != ""} {
-        set Editor $env(EDITOR)
-    }
-    # default for each platform
-    if {$Editor == ""} {
-        if {$OS == "Darwin"} {
-            set Editor "/Applications/TextEdit.app"
-        } elseif {$OS == "Linux"} {
-            set Editor nano
-        } else {
-            set Editor Notepad
-        }
-    }
-}
-
-proc checkGnuAwk {} {
-    global UseGnuAwk
-    set foundStatus [catch {exec awk --version | grep -qs "GNU Awk"}]
-    set UseGnuAwk [expr $foundStatus == 0 ? 1 : 0]
-    puts "UseGnuAwk: $UseGnuAwk"
-}
-checkGnuAwk
-
-# Windows
-source $runDir/ui/windows.tcl
+# Ensure global variables are available (set in main.tcl)
+global AppName SDK_PATH ADB_PATH NO_ADB
+global runDir OS PLATFORM
+global logview
 
 
 proc changeFontSize {fName fSize {delta 0}} {
@@ -532,7 +421,7 @@ proc encodingMenu {{state "normal"}} {
             $m add radiobutton -label "Default: $defaultCode" -value $defaultCode -variable Encoding -command "changeEncoding ; openSource"
             $m add separator
         }
-        source $runDir/codes.tcl
+        source $runDir/core/encoding/definitions.tcl
         set group [lsort [array names Codes]]
         foreach one $group {
             set gmenu $m.[string tolower $one]
@@ -1991,6 +1880,6 @@ if {!$NO_ADB} {
     }
     after 2000 getAdbPath
 }
-setEditor
+# setEditor - moved to core/app.tcl
 #getProcessPackageList
 

@@ -145,7 +145,7 @@ changeMenuFace
 frame .p ;#-bg "#ff0000"
 pack .p -side top -expand y -fill both -ipadx 5 -ipady 5
 
-source $runDir/reading/logtype.tcl
+source $runDir/core/log/types/detector.tcl
 
 # right pane
 set r [frame .p.rf]
@@ -197,7 +197,7 @@ global LogLevelTags TextViewColorOptions
 set LogLevelTags [list colorBlk colorBlu colorGre colorOrg colorRed colorBlk colorBlk]
 set TextViewColorTag "colorTextView"
 # load text color LogLevelTags
-source $runDir/text_color_loader.tcl
+source $runDir/utils/text_colors.tcl
 set colorIndex 1
 foreach colorTag [lsort [array names TextColorTags]] {
     if {[lsearch "$LogLevelTags" $colorTag] >= 0} {
