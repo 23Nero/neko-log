@@ -141,10 +141,6 @@ pack $t.menu -side left -padx 2
 pack [labelframe $t.sources -text "Source: " -labelanchor w \
     -bg $dark_frame_bg -fg $dark_fg -relief flat -bd 1] -side left
 
-# Search button
-pack [button $t.search -text "Search" -command "openSearchDialog" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side right -padx 2
 
 # Column control dropdown (replaces timestamp button)
 pack [menubutton $t.columnControl -text "Columns" -menu $t.columnControl.menu \
@@ -847,20 +843,21 @@ set searchText ""
 set searchResults {}
 set currentSearchIndex 0
 
+
 # Open search dialog
 proc openSearchDialog {} {
     global searchDialog searchText dark_bg dark_fg dark_button_bg dark_button_fg dark_button_active dark_entry_bg dark_entry_fg
     
     if {[winfo exists .search]} {
         wm deiconify .search
-        focus .search.entry
+        focus .search.frame.top.entry
         return
     }
     
     # Create search dialog
     toplevel .search -bg $dark_bg
     wm title .search "Search in Logs"
-    wm geometry .search "400x120"
+    wm geometry .search "600x160"
     wm resizable .search 0 0
     
     # Make dialog stay on top
@@ -870,34 +867,50 @@ proc openSearchDialog {} {
     set searchFrame [frame .search.frame -bg $dark_bg]
     pack $searchFrame -fill both -expand 1 -padx 10 -pady 10
     
+    # Top row: Search entry and navigation
+    set topFrame [frame $searchFrame.top -bg $dark_bg]
+    pack $topFrame -fill x -pady 2
+    
     # Search entry
-    pack [label $searchFrame.label -text "Search:" -bg $dark_bg -fg $dark_fg] -side left
-    pack [entry $searchFrame.entry -textvariable searchText -bg $dark_entry_bg -fg $dark_entry_fg \
+    pack [label $topFrame.label -text "Search:" -bg $dark_bg -fg $dark_fg] -side left
+    pack [entry $topFrame.entry -textvariable searchText -bg $dark_entry_bg -fg $dark_entry_fg \
         -insertbackground $dark_fg -relief flat -bd 1 -width 30] -side left -padx 5
     
-    # Search buttons
-    pack [button $searchFrame.find -text "Find Next" -command "findNext" \
-        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+    # Navigation buttons frame
+    set navFrame [frame $topFrame.nav -bg $dark_bg]
+    pack $navFrame -side left -padx 5
     
-    pack [button $searchFrame.prev -text "Find Prev" -command "findPrevious" \
+    # Search navigation buttons (VS Code style with Prev/Next)
+    pack [button $navFrame.prev -text "Prev" -command "findPrevious" \
         -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+        -relief flat -bd 0 -padx 8 -pady 2 -font "TkDefaultFont 10 bold"] -side left -padx 1
     
-    pack [button $searchFrame.clear -text "Clear" -command "clearSearch" \
+    pack [button $navFrame.next -text "Next" -command "findNext" \
         -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+        -relief flat -bd 0 -padx 8 -pady 2 -font "TkDefaultFont 10 bold"] -side left -padx 1
     
-    pack [button $searchFrame.close -text "Close" -command "closeSearchDialog" \
-        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+    # Bottom row: Status and line info
+    set bottomFrame [frame $searchFrame.bottom -bg $dark_bg]
+    pack $bottomFrame -fill x -pady 5
     
-    # Bind Enter key to find next
-    bind $searchFrame.entry <Return> "findNext"
-    bind $searchFrame.entry <Escape> "closeSearchDialog"
+    # Status label
+    pack [label $bottomFrame.status -text "Ready to search..." -bg $dark_bg -fg $dark_fg \
+        -font "TkDefaultFont 9"] -side left
+    
+    # Line number display
+    pack [label $bottomFrame.line -text "Line: --" -bg $dark_bg -fg $dark_fg \
+        -font "TkDefaultFont 9 bold"] -side right
+    
+    # Bind keyboard shortcuts
+    bind $topFrame.entry <Return> "findNext"
+    bind $topFrame.entry <Escape> "closeSearchDialog"
+    bind $topFrame.entry <Up> "findPrevious"
+    bind $topFrame.entry <Down> "findNext"
+    bind $topFrame.entry <F3> "findNext"
+    bind $topFrame.entry <Shift-F3> "findPrevious"
     
     # Focus on entry
-    focus $searchFrame.entry
+    focus $topFrame.entry
     
     # Store dialog reference
     set searchDialog .search
@@ -919,19 +932,9 @@ proc findNext {} {
         return
     }
     
-    # Get all text from logview
-    set allText [$logview get 1.0 end]
-    set lines [split $allText "\n"]
-    
-    # Find all matches
-    set searchResults {}
-    set lineNum 1
-    
-    foreach line $lines {
-        if {[string match "*$searchText*" $line]} {
-            lappend searchResults $lineNum
-        }
-        incr lineNum
+    # If no results cached, search all
+    if {[llength $searchResults] == 0} {
+        performSearch
     }
     
     if {[llength $searchResults] == 0} {
@@ -951,6 +954,11 @@ proc findNext {} {
     
     # Update status
     updateSearchStatus
+    
+    # Keep focus on search entry for continuous searching
+    if {[winfo exists .search]} {
+        focus .search.frame.top.entry
+    }
 }
 
 # Find previous occurrence
@@ -961,19 +969,9 @@ proc findPrevious {} {
         return
     }
     
-    # Get all text from logview
-    set allText [$logview get 1.0 end]
-    set lines [split $allText "\n"]
-    
-    # Find all matches
-    set searchResults {}
-    set lineNum 1
-    
-    foreach line $lines {
-        if {[string match "*$searchText*" $line]} {
-            lappend searchResults $lineNum
-        }
-        incr lineNum
+    # If no results cached, search all
+    if {[llength $searchResults] == 0} {
+        performSearch
     }
     
     if {[llength $searchResults] == 0} {
@@ -993,9 +991,70 @@ proc findPrevious {} {
     
     # Update status
     updateSearchStatus
+    
+    # Keep focus on search entry for continuous searching
+    if {[winfo exists .search]} {
+        focus .search.frame.top.entry
+    }
 }
 
-# Jump to specific line
+# Perform search and cache results with enhanced highlighting
+proc performSearch {} {
+    global searchText searchResults logview
+    
+    # Get all text from logview
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    
+    # Find all matches
+    set searchResults {}
+    set lineNum 1
+    
+    foreach line $lines {
+        if {[string match "*$searchText*" $line]} {
+            lappend searchResults $lineNum
+        }
+        incr lineNum
+    }
+    
+    # Highlight all matches
+    highlightAllMatches
+}
+
+# Highlight all search matches
+proc highlightAllMatches {} {
+    global searchText logview
+    
+    # Clear previous highlights
+    $logview tag remove searchHighlight 1.0 end
+    $logview tag remove currentMatch 1.0 end
+    
+    # Get all text
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    
+    set lineNum 1
+    foreach line $lines {
+        if {[string match "*$searchText*" $line]} {
+            # Find all occurrences of search text in this line
+            set start 0
+            while {[set pos [string first $searchText $line $start]] != -1} {
+                set lineStart "$lineNum.0"
+                set matchStart "$lineNum.[expr {$pos + 1}]"
+                set matchEnd "$lineNum.[expr {$pos + [string length $searchText] + 1}]"
+                
+                # Add search highlight tag
+                $logview tag add searchHighlight $matchStart $matchEnd
+                $logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
+                
+                set start [expr {$pos + 1}]
+            }
+        }
+        incr lineNum
+    }
+}
+
+# Jump to specific line with enhanced highlighting
 proc jumpToLine {lineNum} {
     global logview
     
@@ -1003,12 +1062,12 @@ proc jumpToLine {lineNum} {
     set lineStart "$lineNum.0"
     set lineEnd "$lineNum.end"
     
-    # Clear previous highlights
-    $logview tag remove highlight 1.0 end
+    # Clear previous current match highlights
+    $logview tag remove currentMatch 1.0 end
     
-    # Add highlight to current line
-    $logview tag add highlight $lineStart $lineEnd
-    $logview tag configure highlight -background "#ffff00" -foreground "#000000"
+    # Add current match highlight to entire line
+    $logview tag add currentMatch $lineStart $lineEnd
+    $logview tag configure currentMatch -background "#4fc3f7" -foreground "#000000"
     
     # Scroll to line
     $logview see $lineStart
@@ -1021,8 +1080,9 @@ proc jumpToLine {lineNum} {
 proc clearSearch {} {
     global logview searchText searchResults currentSearchIndex
     
-    # Clear highlights
-    $logview tag remove highlight 1.0 end
+    # Clear all highlights
+    $logview tag remove searchHighlight 1.0 end
+    $logview tag remove currentMatch 1.0 end
     
     # Reset search
     set searchText ""
@@ -1031,24 +1091,39 @@ proc clearSearch {} {
     
     # Clear entry if dialog exists
     if {[winfo exists .search]} {
-        .search.frame.entry delete 0 end
+        .search.frame.top.entry delete 0 end
+        .search.frame.bottom.status configure -text "Ready to search..."
+        focus .search.frame.top.entry
     }
 }
 
-# Update search status
+# Update search status with line numbers
 proc updateSearchStatus {} {
     global searchResults currentSearchIndex
     
     if {[llength $searchResults] > 0} {
         set current [expr {$currentSearchIndex + 1}]
         set total [llength $searchResults]
-        puts "Search: $current of $total matches"
+        set currentLine [lindex $searchResults $currentSearchIndex]
+        
+        # Update status in dialog if it exists
+        if {[winfo exists .search]} {
+            .search.frame.bottom.status configure -text "Match $current of $total (Line $currentLine)"
+        }
+        
+        puts "Search: $current of $total matches (Line $currentLine)"
+    } else {
+        if {[winfo exists .search]} {
+            .search.frame.bottom.status configure -text "No matches found"
+        }
     }
 }
 
 # Bind Ctrl+F to open search
 bind . <Control-f> "openSearchDialog"
 bind . <Control-F> "openSearchDialog"
+
+
 
 #==============================================================================
 # End of Main Window UI
