@@ -897,10 +897,6 @@ proc openSearchDialog {} {
     pack [label $bottomFrame.status -text "Ready to search..." -bg $dark_bg -fg $dark_fg \
         -font "TkDefaultFont 9"] -side left
     
-    # Line number display
-    pack [label $bottomFrame.line -text "Line: --" -bg $dark_bg -fg $dark_fg \
-        -font "TkDefaultFont 9 bold"] -side right
-    
     # Bind keyboard shortcuts
     bind $topFrame.entry <Return> "findNext"
     bind $topFrame.entry <Escape> "closeSearchDialog"
