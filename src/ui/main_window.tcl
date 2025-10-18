@@ -68,6 +68,11 @@ pack [label .b.linecount -text "0" -relief ridge -bg $dark_frame_bg -fg $dark_fg
 pack [label .b.eof -text $EOFLabel -relief ridge -fg red -bg $dark_frame_bg] -side left
 pack [label .b.source -text "Source:" -relief ridge -bg $dark_frame_bg -fg $dark_fg] -side left
 
+# Line numbers toggle button
+pack [button .b.linenumbers -text "Line Numbers" -command "toggleLineNumbers" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+
 # Rounded button style
 pack [button .b.editor -text "Editor" -command openEditor \
     -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
@@ -403,6 +408,11 @@ pack [button $filse.clear -text "Clear" \
 bind $filsi.entry <Return> "updateFilter $filsi.entry $filse.entry"
 bind $filse.entry <Return> "updateFilter $filsi.entry $filse.entry"
 
+# Filter Help button
+pack [button $filsi.help -text "Help" -command "source src/ui/filter_help.tcl; showFilterHelp" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -padx 8 -pady 2] -side right -padx 5
+
 #------------------------------------------------------------------------------
 # Search and Highlight Controls
 #------------------------------------------------------------------------------
@@ -477,7 +487,14 @@ foreach colorTag [lsort [array names TextColorTags]] {
 set LogView $r.l
 puts "TextView Options: $TextViewColorOptions"
 
-# Create text widget with scrollbars and dark theme
+# Create dual text widgets: line numbers and log content
+# Line numbers text widget
+text $r.linenums -width 6 -bg $dark_bg -fg $dark_fg \
+    -insertbackground $dark_fg -selectbackground $dark_button_bg \
+    -selectforeground $dark_button_fg -state disabled \
+    -wrap none -font "TkFixedFont"
+
+# Main log content text widget
 eval text $r.l $TextViewColorOptions \
     -xscrollcommand \"$r.s0 set\" \
     -yscrollcommand \"$r.s1 set\" \
@@ -485,16 +502,30 @@ eval text $r.l $TextViewColorOptions \
     -insertbackground $dark_fg -selectbackground $dark_button_bg \
     -selectforeground $dark_button_fg
 
+# Scrollbars
 scrollbar $r.s0 -orient horizontal -command "$r.l xview" \
     -bg $dark_frame_bg -troughcolor $dark_bg \
     -activebackground $dark_button_bg -relief flat -bd 0
-scrollbar $r.s1 -command "$r.l yview" \
+scrollbar $r.s1 -command "syncScroll" \
     -bg $dark_frame_bg -troughcolor $dark_bg \
     -activebackground $dark_button_bg -relief flat -bd 0
 
+# Bind events (optimized)
 bind $LogView <1> "focus $LogView"
+bind $r.l <KeyPress> "syncLineNumbers"
+bind $r.l <Button-1> "syncLineNumbers"
+bind $r.l <MouseWheel> "syncLineNumbers"
+bind $r.l <Configure> "syncLineNumbers"
+bind $r.l <Button-4> "syncLineNumbers"
+bind $r.l <Button-5> "syncLineNumbers"
+bind $r.l <KeyPress-Up> "syncLineNumbers"
+bind $r.l <KeyPress-Down> "syncLineNumbers"
+bind $r.l <KeyPress-Prior> "syncLineNumbers"
+bind $r.l <KeyPress-Next> "syncLineNumbers"
+bind $r.l <KeyPress-Home> "syncLineNumbers"
+bind $r.l <KeyPress-End> "syncLineNumbers"
 
-# Pack scrollbars and text widget
+# Pack widgets
 pack $r.s1 -side right -anchor e -fill y
 pack $r.l -anchor e -fill both -expand yes
 pack $r.s0 -anchor s -fill x
@@ -634,17 +665,22 @@ wrapMenu
 
 # Toggle column display when menu items are clicked
 proc toggleColumnDisplay {} {
-    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device
     
     puts "Column settings: Timestamps=$ShowTimestamps, Module=$ShowModule, UID=$ShowUID, PID=$ShowPID, TID=$ShowTID"
     
     # Clear log view to apply new column settings
     clearLogView
+    
+    # Only reload source if a source is already loaded
+    if {[info exists Device] && $Device ne ""} {
+        openSource
+    }
 }
 
 # Show all columns
 proc showAllColumns {} {
-    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device
     
     set ShowTimestamps 1
     set ShowModule 1
@@ -654,11 +690,16 @@ proc showAllColumns {} {
     
     puts "All columns enabled"
     clearLogView
+    
+    # Only reload source if a source is already loaded
+    if {[info exists Device] && $Device ne ""} {
+        openSource
+    }
 }
 
 # Hide all columns
 proc hideAllColumns {} {
-    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device
     
     set ShowTimestamps 0
     set ShowModule 0
@@ -668,6 +709,11 @@ proc hideAllColumns {} {
     
     puts "All columns hidden"
     clearLogView
+    
+    # Only reload source if a source is already loaded
+    if {[info exists Device] && $Device ne ""} {
+        openSource
+    }
 }
 
 # Process log line based on column display settings
@@ -696,80 +742,24 @@ proc removeTimestamps {logLine} {
     return [formatLogColumns $processedLine]
 }
 
-# Format log columns for better alignment
+# Format log columns for better alignment (optimized)
 proc formatLogColumns {logLine} {
     global ShowModule ShowUID ShowPID ShowTID
     
-    # Handle different Android log formats with column visibility control
-    
+    # Fast pattern matching with optimized regex
     # Format 1: Module PID TID Level Component: Message (like radio, gps)
     if {[regexp {^([a-zA-Z]+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid level component message]} {
-        set result ""
-        
-        # Add module if enabled
-        if {$ShowModule} {
-            append result [format "%-12s" $module]
-        }
-        
-        # Add PID if enabled
-        if {$ShowPID} {
-            append result " " [format "%-8s" $pid]
-        }
-        
-        # Add TID if enabled
-        if {$ShowTID} {
-            append result " " [format "%-8s" $tid]
-        }
-        
-        # Add level and component
-        append result " " [format "%-3s" $level] " " [format "%-20s" $component] ": $message"
-        
-        return $result
+        return [formatLogColumnsFast $module $pid $tid "" $level $component $message]
     }
     
     # Format 2: Module PID TID TID Level Component: Message
     if {[regexp {^([a-zA-Z]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid tid2 level component message]} {
-        set result ""
-        
-        # Add module if enabled
-        if {$ShowModule} {
-            append result [format "%-12s" $module]
-        }
-        
-        # Add PID if enabled
-        if {$ShowPID} {
-            append result " " [format "%-8s" $pid]
-        }
-        
-        # Add TIDs if enabled
-        if {$ShowTID} {
-            append result " " [format "%-8s" $tid] " " [format "%-8s" $tid2]
-        }
-        
-        # Add level and component
-        append result " " [format "%-3s" $level] " " [format "%-20s" $component] ": $message"
-        
-        return $result
+        return [formatLogColumnsFast $module $pid $tid $tid2 $level $component $message]
     }
     
     # Format 3: PID TID TID Level Tag: Message (standard Android)
     if {[regexp {^(\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid tid2 level tag message]} {
-        set result ""
-        
-        # Add PID if enabled
-        if {$ShowPID} {
-            append result [format "%-12s" $pid]
-        }
-        
-        # Add TIDs if enabled
-        if {$ShowTID} {
-            append result " " [format "%-8s" $tid] " " [format "%-8s" $tid2]
-        }
-        
-        # Add level and tag
-        append result " " [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
-        
-        return $result
+        return [formatLogColumnsFast "" $pid $tid $tid2 $level $tag $message]
     }
     
     # Format 4: PID TID Level Tag: Message (without second TID)
@@ -830,6 +820,45 @@ proc formatLogColumns {logLine} {
     
     # If no standard format found, return original line
     return $logLine
+}
+
+# Fast column formatting
+proc formatLogColumnsFast {module pid tid tid2 level tag message} {
+    global ShowModule ShowUID ShowPID ShowTID
+    
+    set result ""
+    set needSpace 0
+    
+    # Add module if enabled
+    if {$ShowModule && $module ne ""} {
+        append result [format "%-12s" $module]
+        set needSpace 1
+    }
+    
+    # Add PID if enabled
+    if {$ShowPID && $pid ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-12s" $pid]
+        set needSpace 1
+    }
+    
+    # Add TID if enabled
+    if {$ShowTID && $tid ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-8s" $tid]
+        if {$tid2 ne ""} {
+            append result " " [format "%-8s" $tid2]
+        }
+        set needSpace 1
+    }
+    
+    # Add level and tag - always show these
+    if {$level ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
+    }
+    
+    return $result
 }
 
 
@@ -922,7 +951,7 @@ proc closeSearchDialog {} {
 
 # Find next occurrence
 proc findNext {} {
-    global searchText searchResults currentSearchIndex logview
+    global searchText searchResults currentSearchIndex logview showLineNumbers
     
     if {$searchText eq ""} {
         return
@@ -948,6 +977,11 @@ proc findNext {} {
     set targetLine [lindex $searchResults $currentSearchIndex]
     jumpToLine $targetLine
     
+    # Update line numbers if enabled
+    if {$showLineNumbers} {
+        updateLineNumbers
+    }
+    
     # Update status
     updateSearchStatus
     
@@ -959,7 +993,7 @@ proc findNext {} {
 
 # Find previous occurrence
 proc findPrevious {} {
-    global searchText searchResults currentSearchIndex logview
+    global searchText searchResults currentSearchIndex logview showLineNumbers
     
     if {$searchText eq ""} {
         return
@@ -985,6 +1019,11 @@ proc findPrevious {} {
     set targetLine [lindex $searchResults $currentSearchIndex]
     jumpToLine $targetLine
     
+    # Update line numbers if enabled
+    if {$showLineNumbers} {
+        updateLineNumbers
+    }
+    
     # Update status
     updateSearchStatus
     
@@ -1002,12 +1041,14 @@ proc performSearch {} {
     set allText [$logview get 1.0 end]
     set lines [split $allText "\n"]
     
-    # Find all matches
+    # Find all matches (case-insensitive)
     set searchResults {}
     set lineNum 1
+    set searchTextLower [string tolower $searchText]
     
     foreach line $lines {
-        if {[string match "*$searchText*" $line]} {
+        set lineLower [string tolower $line]
+        if {[string match "*$searchTextLower*" $lineLower]} {
             lappend searchResults $lineNum
         }
         incr lineNum
@@ -1017,7 +1058,7 @@ proc performSearch {} {
     highlightAllMatches
 }
 
-# Highlight all search matches
+# Highlight all search matches (improved)
 proc highlightAllMatches {} {
     global searchText logview
     
@@ -1025,26 +1066,31 @@ proc highlightAllMatches {} {
     $logview tag remove searchHighlight 1.0 end
     $logview tag remove currentMatch 1.0 end
     
+    if {$searchText eq ""} {
+        return
+    }
+    
     # Get all text
     set allText [$logview get 1.0 end]
     set lines [split $allText "\n"]
     
     set lineNum 1
     foreach line $lines {
-        if {[string match "*$searchText*" $line]} {
-            # Find all occurrences of search text in this line
-            set start 0
-            while {[set pos [string first $searchText $line $start]] != -1} {
-                set lineStart "$lineNum.0"
-                set matchStart "$lineNum.[expr {$pos + 1}]"
-                set matchEnd "$lineNum.[expr {$pos + [string length $searchText] + 1}]"
-                
-                # Add search highlight tag
-                $logview tag add searchHighlight $matchStart $matchEnd
-                $logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
-                
-                set start [expr {$pos + 1}]
-            }
+        # Find all occurrences of search text in this line (case-insensitive)
+        set start 0
+        set searchTextLower [string tolower $searchText]
+        set lineLower [string tolower $line]
+        
+        while {[set pos [string first $searchTextLower $lineLower $start]] != -1} {
+            set lineStart "$lineNum.0"
+            set matchStart "$lineNum.[expr {$pos + 1}]"
+            set matchEnd "$lineNum.[expr {$pos + [string length $searchText] + 1}]"
+            
+            # Add search highlight tag (ensure proper coverage)
+            $logview tag add searchHighlight $matchStart $matchEnd
+            $logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
+            
+            set start [expr {$pos + 1}]
         }
         incr lineNum
     }
@@ -1052,7 +1098,7 @@ proc highlightAllMatches {} {
 
 # Jump to specific line with enhanced highlighting
 proc jumpToLine {lineNum} {
-    global logview
+    global logview showLineNumbers
     
     # Calculate line position
     set lineStart "$lineNum.0"
@@ -1067,6 +1113,11 @@ proc jumpToLine {lineNum} {
     
     # Scroll to line
     $logview see $lineStart
+    
+    # Update line numbers if enabled
+    if {$showLineNumbers} {
+        updateLineNumbers
+    }
     
     # Focus on logview
     focus $logview
@@ -1095,7 +1146,7 @@ proc clearSearch {} {
 
 # Update search status with line numbers
 proc updateSearchStatus {} {
-    global searchResults currentSearchIndex
+    global searchResults currentSearchIndex showLineNumbers
     
     if {[llength $searchResults] > 0} {
         set current [expr {$currentSearchIndex + 1}]
@@ -1104,7 +1155,11 @@ proc updateSearchStatus {} {
         
         # Update status in dialog if it exists
         if {[winfo exists .search]} {
-            .search.frame.bottom.status configure -text "Match $current of $total (Line $currentLine)"
+            if {$showLineNumbers} {
+                .search.frame.bottom.status configure -text "Match $current of $total (Line $currentLine)"
+            } else {
+                .search.frame.bottom.status configure -text "Match $current of $total"
+            }
         }
         
         puts "Search: $current of $total matches (Line $currentLine)"
@@ -1118,6 +1173,170 @@ proc updateSearchStatus {} {
 # Bind Ctrl+F to open search
 bind . <Control-f> "openSearchDialog"
 bind . <Control-F> "openSearchDialog"
+
+#==============================================================================
+# Line Numbers Management
+#==============================================================================
+
+# Global variable for line numbers state
+set showLineNumbers 0
+
+# Toggle line numbers display
+proc toggleLineNumbers {} {
+    global showLineNumbers logview
+    
+    set showLineNumbers [expr {!$showLineNumbers}]
+    
+    if {$showLineNumbers} {
+        .b.linenumbers configure -text "Hide Line Numbers"
+        showLineNumbers
+    } else {
+        .b.linenumbers configure -text "Line Numbers"
+        hideLineNumbers
+    }
+    
+    # Update search status to reflect line numbers state
+    updateSearchStatus
+}
+
+# Show line numbers
+proc showLineNumbers {} {
+    global logview
+    
+    # Get the parent frame of logview
+    set parent [winfo parent $logview]
+    
+    # Pack line numbers widget
+    pack $parent.linenums -side left -fill y -before $logview
+    
+    # Update line numbers
+    updateLineNumbers
+}
+
+# Hide line numbers
+proc hideLineNumbers {} {
+    global logview
+    
+    # Get the parent frame of logview
+    set parent [winfo parent $logview]
+    
+    # Unpack line numbers widget
+    pack forget $parent.linenums
+}
+
+# Update line numbers (optimized)
+proc updateLineNumbers {} {
+    global logview showLineNumbers lastLineCount
+    
+    if {!$showLineNumbers} {
+        return
+    }
+    
+    # Get the parent frame of logview
+    set parent [winfo parent $logview]
+    
+    # Get current line count
+    set lineCount [$logview index end-1c]
+    set lineCount [lindex [split $lineCount .] 0]
+    
+    # Only update if line count changed
+    if {[info exists lastLineCount] && $lineCount == $lastLineCount} {
+        return
+    }
+    
+    set lastLineCount $lineCount
+    
+    # Clear line numbers
+    $parent.linenums configure -state normal
+    $parent.linenums delete 1.0 end
+    
+    # Add line numbers (batch insert for performance)
+    set lineNumbers ""
+    for {set i 1} {$i <= $lineCount} {incr i} {
+        append lineNumbers "$i\n"
+    }
+    
+    $parent.linenums insert end $lineNumbers
+    $parent.linenums configure -state disabled
+}
+
+# Sync scroll between line numbers and log content
+proc syncScroll {args} {
+    global logview showLineNumbers
+    
+    if {!$showLineNumbers} {
+        return
+    }
+    
+    # Get the parent frame of logview
+    set parent [winfo parent $logview]
+    
+    # Sync scroll
+    eval $parent.linenums yview $args
+    eval $logview yview $args
+    
+    # Update search status when scrolling
+    updateSearchStatus
+}
+
+# Sync line numbers when content changes (optimized)
+proc syncLineNumbers {} {
+    global logview showLineNumbers updatePending
+    
+    if {!$showLineNumbers} {
+        return
+    }
+    
+    # Prevent multiple updates
+    if {[info exists updatePending] && $updatePending} {
+        return
+    }
+    
+    set updatePending 1
+    after idle {
+        global updatePending
+        set updatePending 0
+        updateLineNumbers
+        recalculateSearchResults
+    }
+}
+
+# Recalculate search results when line numbers change
+proc recalculateSearchResults {} {
+    global searchText searchResults currentSearchIndex logview
+    
+    if {$searchText eq ""} {
+        return
+    }
+    
+    # Get all text from logview
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    
+    # Find all matches (case-insensitive)
+    set searchResults {}
+    set lineNum 1
+    set searchTextLower [string tolower $searchText]
+    
+    foreach line $lines {
+        set lineLower [string tolower $line]
+        if {[string match "*$searchTextLower*" $lineLower]} {
+            lappend searchResults $lineNum
+        }
+        incr lineNum
+    }
+    
+    # Reset current index if needed
+    if {$currentSearchIndex >= [llength $searchResults]} {
+        set currentSearchIndex 0
+    }
+    
+    # Highlight all matches
+    highlightAllMatches
+    
+    # Update search status
+    updateSearchStatus
+}
 
 
 

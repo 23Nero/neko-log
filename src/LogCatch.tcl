@@ -115,11 +115,27 @@ proc loadBuffer {fd} {
 
     puts "loadBuffer start: [clock format [clock seconds] -format %X] $fd Loading: $Loading"
 
-    pollingUpdate
+    pollingUpdateOptimized
 
+    # Optimized batch processing
+    set batchLines {}
+    set batchCount 0
+    set maxBatchSize 100
+    
     time {
-        while {[set stat [readLine $fd]] >= 0} {
+        while {[set stat [readLineOptimized $fd batchLines batchCount maxBatchSize]] >= 0} {
+            if {$batchCount >= $maxBatchSize} {
+                # Process batch
+                processBatchOptimized $batchLines
+                set batchLines {}
+                set batchCount 0
+            }
         }
+    }
+    
+    # Process remaining lines
+    if {[llength $batchLines] > 0} {
+        processBatchOptimized $batchLines
     }
 
     if {$PollingUpdateTask != ""} {
@@ -180,6 +196,141 @@ proc readLine {fd} {
     return $cnt
 }
 
+# Optimized readLine for batch processing
+proc readLineOptimized {fd batchLinesVar batchCountVar maxBatchSize} {
+    upvar $batchLinesVar batchLines
+    upvar $batchCountVar batchCount
+    global Loading
+
+    if {$Loading == -1} {
+        puts "Stop Loading"
+        return -2
+    }
+
+    set cnt [gets $fd line]
+    
+    if {$cnt >= 0} {
+        # Fast level check
+        set loglevel [getLogLevelFast "$line"]
+        if {[isLevelAcceptedFast $loglevel]} {
+            # Remove timestamps if enabled
+            set displayLine [removeTimestampsFast $line]
+            set tag [getTagFast $loglevel]
+            
+            lappend batchLines [list $displayLine $tag]
+            incr batchCount
+        }
+    }
+
+    return $cnt
+}
+
+# Fast log level detection
+proc getLogLevelFast {line} {
+    # Optimized regex for common patterns
+    if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEF])} $line match level]} {
+        return $level
+    }
+    if {[regexp {^([VDIWEF])\s+} $line match level]} {
+        return $level
+    }
+    return "V"
+}
+
+# Fast level acceptance check
+proc isLevelAcceptedFast {loglevel} {
+    global LogLevels LogLevelsLong LogLevel LogType
+    
+    if {$LogType == "none"} {
+        return 1
+    }
+    
+    set sel_index [lsearch $LogLevelsLong $LogLevel(selected)]
+    set index [lsearch $LogLevels $loglevel]
+    
+    return [expr {$sel_index <= $index}]
+}
+
+# Fast timestamp removal and column formatting
+proc removeTimestampsFast {line} {
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
+    
+    # If all columns are shown, return original line
+    if {$ShowTimestamps && $ShowModule && $ShowUID && $ShowPID && $ShowTID} {
+        return $line
+    }
+    
+    # Remove timestamp if needed
+    set processedLine $line
+    if {!$ShowTimestamps} {
+        # Optimized regex patterns for common timestamp formats
+        if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+(.*)} $line match content]} {
+            set processedLine $content
+        } elseif {[regexp {^[0-9-]+\s+[0-9:]+\s+(.*)} $line match content]} {
+            set processedLine $content
+        }
+    }
+    
+    # Apply column formatting if any columns are hidden
+    if {!$ShowModule || !$ShowUID || !$ShowPID || !$ShowTID} {
+        set processedLine [formatLogColumns $processedLine]
+    }
+    
+    return $processedLine
+}
+
+# Fast tag processing
+proc getTagFast {loglevel} {
+    global LogLevelTags LogLevels LastLogLevel CONST_DEFAULT_LOGLEVEL
+    
+    set index [lsearch $LogLevels $loglevel]
+    if {$index == -1} {
+        set index [lsearch $LogLevels $LastLogLevel]
+        if {$index > -1} {
+            set loglevel $LastLogLevel
+        } else {
+            set loglevel $CONST_DEFAULT_LOGLEVEL
+            set index [lsearch $LogLevels $loglevel]
+        }
+    }
+    set LastLogLevel $loglevel
+    return [lindex $LogLevelTags $index]
+}
+
+# Optimized batch processing
+proc processBatchOptimized {batchLines} {
+    global logview LineCount statusOne
+    
+    if {[llength $batchLines] == 0} {
+        return
+    }
+    
+    # Batch UI update
+    $logview config -state normal
+    
+    set batchText ""
+    set batchTags {}
+    
+    foreach lineData $batchLines {
+        set displayLine [lindex $lineData 0]
+        set tag [lindex $lineData 1]
+        
+        append batchText "$displayLine\n"
+        lappend batchTags $tag
+        incr LineCount
+    }
+    
+    # Single insert operation
+    $logview insert end $batchText $batchTags
+    $logview config -state disabled
+    
+    # Update status
+    $statusOne config -text $LineCount
+    
+    # Less frequent UI updates
+    updateViewOptimized
+}
+
 proc updateView {} {
     global trackTailTask LineCount LoadBufferSize
     if {"$trackTailTask" != ""} {
@@ -195,12 +346,38 @@ proc updateView {} {
     }
 }
 
+# Optimized updateView for batch processing
+proc updateViewOptimized {} {
+    global trackTailTask LineCount LoadBufferSize
+    
+    if {"$trackTailTask" != ""} {
+        after cancel $trackTailTask
+    }
+    set trackTailTask [after 100 trackTail]
+
+    # Less frequent UI updates for better performance
+    if {[expr $LineCount % 500] == 0} {
+        update idletasks
+    } elseif {[expr $LineCount % 100] == 0} {
+        after idle {update idletasks}
+    }
+}
+
 proc pollingUpdate {} {
     global PollingUpdateTask
     set PollingUpdateTask [after 512 pollingUpdate]
     # puts "pollingUpdate"
     # update idletasks
     update
+}
+
+# Optimized polling update
+proc pollingUpdateOptimized {} {
+    global PollingUpdateTask
+    set PollingUpdateTask [after 256 pollingUpdateOptimized]
+    # puts "pollingUpdate"
+    # update idletasks
+    update idletasks
 }
 
 proc checkAcceptLevel {loglevel} {
@@ -746,6 +923,15 @@ proc openSource {} {
     if {$eFilter == ""} {
         set deny ""
     }
+    
+    # Debug filter values
+    puts "=== Filter Debug ==="
+    puts "Original iFilter: '$iFilter'"
+    puts "Original eFilter: '$eFilter'"
+    puts "Escaped xiFilter: '$xiFilter'"
+    puts "Escaped xeFilter: '$xeFilter'"
+    puts "deny: '$deny'"
+    puts "==================="
     set title $Device
     puts "openSource $Device"
     puts "processFilter: \"$ProcessFilterExpression\""
@@ -1090,6 +1276,16 @@ proc updateFilter {iw ew} {
     clearSearchAll
     clearHighlightAll
     openSource
+}
+
+# Debug filter functionality
+proc debugFilter {} {
+    global iFilter eFilter ProcessTagFilter
+    puts "=== Filter Debug ==="
+    puts "iFilter: '$iFilter'"
+    puts "eFilter: '$eFilter'"
+    puts "ProcessTagFilter: '$ProcessTagFilter'"
+    puts "==================="
 }
 
 proc addFilter {kind which} {
