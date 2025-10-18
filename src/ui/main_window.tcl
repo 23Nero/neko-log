@@ -1093,7 +1093,6 @@ proc clearSearch {} {
     if {[winfo exists .search]} {
         .search.frame.top.entry delete 0 end
         .search.frame.bottom.status configure -text "Ready to search..."
-        .search.frame.bottom.line configure -text "Line: --"
         focus .search.frame.top.entry
     }
 }
@@ -1109,15 +1108,13 @@ proc updateSearchStatus {} {
         
         # Update status in dialog if it exists
         if {[winfo exists .search]} {
-            .search.frame.bottom.status configure -text "Match $current of $total"
-            .search.frame.bottom.line configure -text "Line: $currentLine"
+            .search.frame.bottom.status configure -text "Match $current of $total (Line $currentLine)"
         }
         
         puts "Search: $current of $total matches (Line $currentLine)"
     } else {
         if {[winfo exists .search]} {
             .search.frame.bottom.status configure -text "No matches found"
-            .search.frame.bottom.line configure -text "Line: --"
         }
     }
 }
