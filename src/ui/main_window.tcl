@@ -158,19 +158,19 @@ menu $t.columnControl.menu -bg $dark_bg -fg $dark_fg -activebackground $dark_but
 
 # Add column toggle options
 $t.columnControl.menu add checkbutton -label "Show Time" -variable ShowTimestamps \
-    -command "toggleColumnDisplay"
+    -command toggleColumnDisplay
 
 $t.columnControl.menu add checkbutton -label "Show Module" -variable ShowModule \
-    -command "toggleColumnDisplay"
+    -command toggleColumnDisplay
 
 $t.columnControl.menu add checkbutton -label "Show UID" -variable ShowUID \
-    -command "toggleColumnDisplay"
+    -command toggleColumnDisplay
 
 $t.columnControl.menu add checkbutton -label "Show PID" -variable ShowPID \
-    -command "toggleColumnDisplay"
+    -command toggleColumnDisplay
 
 $t.columnControl.menu add checkbutton -label "Show TID" -variable ShowTID \
-    -command "toggleColumnDisplay"
+    -command toggleColumnDisplay
 
 $t.columnControl.menu add separator
 
@@ -665,22 +665,41 @@ wrapMenu
 
 # Toggle column display when menu items are clicked
 proc toggleColumnDisplay {} {
-    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device LoadFile
     
+    puts "\n=== Toggle Column Display ==="
     puts "Column settings: Timestamps=$ShowTimestamps, Module=$ShowModule, UID=$ShowUID, PID=$ShowPID, TID=$ShowTID"
+    
+    set deviceExists [info exists Device]
+    set deviceValue [expr {$deviceExists ? $Device : "NOT SET"}]
+    set loadFileExists [info exists LoadFile]
+    set loadFileValue [expr {$loadFileExists ? $LoadFile : "NOT SET"}]
+    
+    puts "Device exists: $deviceExists, value: '$deviceValue'"
+    puts "LoadFile exists: $loadFileExists, value: '$loadFileValue'"
     
     # Clear log view to apply new column settings
     clearLogView
     
-    # Only reload source if a source is already loaded
-    if {[info exists Device] && $Device ne ""} {
+    # Check conditions separately for better debugging
+    set deviceOK [expr {$deviceExists && $deviceValue ne ""}]
+    set loadFileOK [expr {$loadFileExists && $loadFileValue ne ""}]
+    
+    puts "Device OK: $deviceOK, LoadFile OK: $loadFileOK"
+    
+    # Only reload source if a source is already loaded (either Device or LoadFile)
+    if {$deviceOK || $loadFileOK} {
+        puts "Reloading source..."
         openSource
+    } else {
+        puts "No source to reload - skipping openSource"
     }
+    puts "=== Toggle Complete ===\n"
 }
 
 # Show all columns
 proc showAllColumns {} {
-    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device LoadFile
     
     set ShowTimestamps 1
     set ShowModule 1
@@ -691,15 +710,15 @@ proc showAllColumns {} {
     puts "All columns enabled"
     clearLogView
     
-    # Only reload source if a source is already loaded
-    if {[info exists Device] && $Device ne ""} {
+    # Only reload source if a source is already loaded (either Device or LoadFile)
+    if {([info exists Device] && $Device ne "") || ([info exists LoadFile] && $LoadFile ne "")} {
         openSource
     }
 }
 
 # Hide all columns
 proc hideAllColumns {} {
-    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID Device LoadFile
     
     set ShowTimestamps 0
     set ShowModule 0
@@ -710,8 +729,8 @@ proc hideAllColumns {} {
     puts "All columns hidden"
     clearLogView
     
-    # Only reload source if a source is already loaded
-    if {[info exists Device] && $Device ne ""} {
+    # Only reload source if a source is already loaded (either Device or LoadFile)
+    if {([info exists Device] && $Device ne "") || ([info exists LoadFile] && $LoadFile ne "")} {
         openSource
     }
 }
