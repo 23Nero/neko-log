@@ -74,7 +74,7 @@ proc logcat {{clear 1} fd {doFilter 0}} {
         if {[winfo class $last_w] == "Entry"} {
             focus $last_w
         } else {
-            focus .p.rf.filsi.ei
+            focus .p.rf.filsi.entry
         }
         # show logcat from not only device
         fconfigure $Fd -encoding $Encoding
@@ -158,6 +158,11 @@ proc readLine {fd} {
     #puts "$line"
 
     if {$cnt >= 0} {
+        # Check time filter first
+        if {![matchesTimeFilter $line]} {
+            return $cnt
+        }
+        
         set loglevel [getLogLevel "$line"]
         if {[lsearch $LogLevels "$loglevel"] == -1} {
             set loglevel "V"
@@ -1564,6 +1569,7 @@ proc getSerial7 {serialraw} {
 
 proc updateSourceList {} {
     global Devices Device LoadFile LoadedFiles LoadFileMode AutoSaveDeviceLog Win
+    global dark_bg dark_fg dark_button_bg dark_button_fg dark_button_active
     puts "updateSourceList"
     foreach one [winfo children .top.sources] {
         # puts "destroy\ $one\ [winfo class $one]"
@@ -1572,7 +1578,9 @@ proc updateSourceList {} {
     #    }
     }
     set device_label [expr {($AutoSaveDeviceLog == 1) ? "Devices..>>" : "Devices.."}]
-    pack [button .top.sources.devices -text $device_label -command detectDevices] -side left
+    pack [button .top.sources.devices -text $device_label -command detectDevices \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left
     bind .top.sources.devices <2> "after 200 showOption:AutoSaveMode .top.sources.devices"
     bind .top.sources.devices <3> "after 200 showOption:AutoSaveMode .top.sources.devices"
     set dlen [llength $Devices]
@@ -1589,14 +1597,19 @@ proc updateSourceList {} {
             set name "$model:[getSerial7 $serialraw]"
         }
         set seriallow [regsub -all {\.} $seriallow {_}]
-        pack [radiobutton .top.sources.$seriallow -variable Device -value $device -command loadDevice -text $name] -side left
+        pack [radiobutton .top.sources.$seriallow -variable Device -value $device -command loadDevice -text $name \
+            -bg $dark_bg -fg $dark_fg -selectcolor $dark_button_bg -activebackground $dark_bg] -side left
     }
     if {$dlen > 3} {
         pack [button .top.sources.otherdevices -text "Other.." \
-        -command "listOtherDevices .top.sources.otherdevices"] -side left
+        -command "listOtherDevices .top.sources.otherdevices" \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left
     }
     set file_label [expr {($LoadFileMode == 1) ? "Files..>>" : "Files.."}]
-    pack [button .top.sources.files -text $file_label -command loadFile] -side left
+    pack [button .top.sources.files -text $file_label -command loadFile \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left
     foreach w "loadfile1 loadfile2 loadfile3" afile "[lrange $LoadedFiles 0 2]" {
         if {[file exists $afile]} {
             set f [file tail $afile]
@@ -1606,12 +1619,15 @@ proc updateSourceList {} {
             }
             set bfile "{$bfile}"
             pack [radiobutton .top.sources.$w -variable Device -value "file:$afile" -text $f \
-            -command "loadFile $bfile"] -side left
+            -command "loadFile $bfile" \
+            -bg $dark_bg -fg $dark_fg -selectcolor $dark_button_bg -activebackground $dark_bg] -side left
         }
     }
     bind .top.sources.files <2> "after 200 showOption:FileLoadMode .top.sources.files"
     bind .top.sources.files <3> "after 200 showOption:FileLoadMode .top.sources.files"
-    pack [button .top.sources.filehistory -text History -command "after 0 showHistoryList .top.sources.filehistory"] -side left
+    pack [button .top.sources.filehistory -text History -command "after 0 showHistoryList .top.sources.filehistory" \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left
     #  showHistoryList
     #  bind .top.sources.filehistory <1> {tk_popup .loadhistory %X %Y}
     after 300 refreshGeometry $Win

@@ -128,9 +128,14 @@ set ProcessPackageList ""
 set UseGnuAwk [::LogCatch::State::get Config UseGnuAwk]
 
 # Initialize UI status variables
-set statusOne .b.1
-set statusTwo .b.2
-set status3rd .b.3
+set statusOne .b.linecount
+set statusTwo .b.eof
+set status3rd .b.source
+
+# Initialize time filter variables
+set TimeFilterStart ""
+set TimeFilterEnd ""
+set TimeFilterActive 0
 
 # Initialize arrays
 array set LogLevel {}
