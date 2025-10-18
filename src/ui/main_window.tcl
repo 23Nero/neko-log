@@ -141,6 +141,11 @@ pack $t.menu -side left -padx 2
 pack [labelframe $t.sources -text "Source: " -labelanchor w \
     -bg $dark_frame_bg -fg $dark_fg -relief flat -bd 1] -side left
 
+# Search button
+pack [button $t.search -text "Search" -command "openSearchDialog" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -padx 8 -pady 2] -side right -padx 2
+
 # Column control dropdown (replaces timestamp button)
 pack [menubutton $t.columnControl -text "Columns" -menu $t.columnControl.menu \
     -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
@@ -831,6 +836,219 @@ proc formatLogColumns {logLine} {
     return $logLine
 }
 
+
+#------------------------------------------------------------------------------
+# Search Dialog and Procedures
+#------------------------------------------------------------------------------
+
+# Global variables for search
+set searchDialog ""
+set searchText ""
+set searchResults {}
+set currentSearchIndex 0
+
+# Open search dialog
+proc openSearchDialog {} {
+    global searchDialog searchText dark_bg dark_fg dark_button_bg dark_button_fg dark_button_active dark_entry_bg dark_entry_fg
+    
+    if {[winfo exists .search]} {
+        wm deiconify .search
+        focus .search.entry
+        return
+    }
+    
+    # Create search dialog
+    toplevel .search -bg $dark_bg
+    wm title .search "Search in Logs"
+    wm geometry .search "400x120"
+    wm resizable .search 0 0
+    
+    # Make dialog stay on top
+    wm attributes .search -topmost 1
+    
+    # Search frame
+    set searchFrame [frame .search.frame -bg $dark_bg]
+    pack $searchFrame -fill both -expand 1 -padx 10 -pady 10
+    
+    # Search entry
+    pack [label $searchFrame.label -text "Search:" -bg $dark_bg -fg $dark_fg] -side left
+    pack [entry $searchFrame.entry -textvariable searchText -bg $dark_entry_bg -fg $dark_entry_fg \
+        -insertbackground $dark_fg -relief flat -bd 1 -width 30] -side left -padx 5
+    
+    # Search buttons
+    pack [button $searchFrame.find -text "Find Next" -command "findNext" \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+    
+    pack [button $searchFrame.prev -text "Find Prev" -command "findPrevious" \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+    
+    pack [button $searchFrame.clear -text "Clear" -command "clearSearch" \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+    
+    pack [button $searchFrame.close -text "Close" -command "closeSearchDialog" \
+        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+        -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+    
+    # Bind Enter key to find next
+    bind $searchFrame.entry <Return> "findNext"
+    bind $searchFrame.entry <Escape> "closeSearchDialog"
+    
+    # Focus on entry
+    focus $searchFrame.entry
+    
+    # Store dialog reference
+    set searchDialog .search
+}
+
+# Close search dialog
+proc closeSearchDialog {} {
+    global searchDialog
+    if {[winfo exists $searchDialog]} {
+        destroy $searchDialog
+    }
+}
+
+# Find next occurrence
+proc findNext {} {
+    global searchText searchResults currentSearchIndex logview
+    
+    if {$searchText eq ""} {
+        return
+    }
+    
+    # Get all text from logview
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    
+    # Find all matches
+    set searchResults {}
+    set lineNum 1
+    
+    foreach line $lines {
+        if {[string match "*$searchText*" $line]} {
+            lappend searchResults $lineNum
+        }
+        incr lineNum
+    }
+    
+    if {[llength $searchResults] == 0} {
+        tk_messageBox -title "Search" -message "No matches found" -type ok -icon info
+        return
+    }
+    
+    # Move to next result
+    incr currentSearchIndex
+    if {$currentSearchIndex >= [llength $searchResults]} {
+        set currentSearchIndex 0
+    }
+    
+    # Jump to line
+    set targetLine [lindex $searchResults $currentSearchIndex]
+    jumpToLine $targetLine
+    
+    # Update status
+    updateSearchStatus
+}
+
+# Find previous occurrence
+proc findPrevious {} {
+    global searchText searchResults currentSearchIndex logview
+    
+    if {$searchText eq ""} {
+        return
+    }
+    
+    # Get all text from logview
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    
+    # Find all matches
+    set searchResults {}
+    set lineNum 1
+    
+    foreach line $lines {
+        if {[string match "*$searchText*" $line]} {
+            lappend searchResults $lineNum
+        }
+        incr lineNum
+    }
+    
+    if {[llength $searchResults] == 0} {
+        tk_messageBox -title "Search" -message "No matches found" -type ok -icon info
+        return
+    }
+    
+    # Move to previous result
+    incr currentSearchIndex -1
+    if {$currentSearchIndex < 0} {
+        set currentSearchIndex [expr {[llength $searchResults] - 1}]
+    }
+    
+    # Jump to line
+    set targetLine [lindex $searchResults $currentSearchIndex]
+    jumpToLine $targetLine
+    
+    # Update status
+    updateSearchStatus
+}
+
+# Jump to specific line
+proc jumpToLine {lineNum} {
+    global logview
+    
+    # Calculate line position
+    set lineStart "$lineNum.0"
+    set lineEnd "$lineNum.end"
+    
+    # Clear previous highlights
+    $logview tag remove highlight 1.0 end
+    
+    # Add highlight to current line
+    $logview tag add highlight $lineStart $lineEnd
+    $logview tag configure highlight -background "#ffff00" -foreground "#000000"
+    
+    # Scroll to line
+    $logview see $lineStart
+    
+    # Focus on logview
+    focus $logview
+}
+
+# Clear search highlights
+proc clearSearch {} {
+    global logview searchText searchResults currentSearchIndex
+    
+    # Clear highlights
+    $logview tag remove highlight 1.0 end
+    
+    # Reset search
+    set searchText ""
+    set searchResults {}
+    set currentSearchIndex 0
+    
+    # Clear entry if dialog exists
+    if {[winfo exists .search]} {
+        .search.frame.entry delete 0 end
+    }
+}
+
+# Update search status
+proc updateSearchStatus {} {
+    global searchResults currentSearchIndex
+    
+    if {[llength $searchResults] > 0} {
+        set current [expr {$currentSearchIndex + 1}]
+        set total [llength $searchResults]
+        puts "Search: $current of $total matches"
+    }
+}
+
+# Bind Ctrl+F to open search
+bind . <Control-f> "openSearchDialog"
+bind . <Control-F> "openSearchDialog"
 
 #==============================================================================
 # End of Main Window UI
