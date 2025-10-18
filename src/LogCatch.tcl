@@ -158,21 +158,19 @@ proc readLine {fd} {
     #puts "$line"
 
     if {$cnt >= 0} {
-        # Check time filter first
-        if {![matchesTimeFilter $line]} {
-            return $cnt
-        }
-        
         set loglevel [getLogLevel "$line"]
         if {[lsearch $LogLevels "$loglevel"] == -1} {
             set loglevel "V"
         }
         set acceptLevel [checkAcceptLevel $loglevel]
         if {$acceptLevel} {
+            # Remove timestamps if enabled
+            set displayLine [removeTimestamps $line]
+            
             set tag [getTag $loglevel]
             incr LineCount
             $logview config -state normal
-            $logview insert end "$line\n" $tag
+            $logview insert end "$displayLine\n" $tag
             $logview config -state disabled
             $statusOne config -text $LineCount
             updateView

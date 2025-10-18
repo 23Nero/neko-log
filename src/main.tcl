@@ -132,10 +132,12 @@ set statusOne .b.linecount
 set statusTwo .b.eof
 set status3rd .b.source
 
-# Initialize time filter variables
-set TimeFilterStart ""
-set TimeFilterEnd ""
-set TimeFilterActive 0
+# Initialize column display variables
+set ShowTimestamps 1
+set ShowModule 1
+set ShowUID 1
+set ShowPID 1
+set ShowTID 1
 
 # Initialize arrays
 array set LogLevel {}

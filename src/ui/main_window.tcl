@@ -141,6 +141,37 @@ pack $t.menu -side left -padx 2
 pack [labelframe $t.sources -text "Source: " -labelanchor w \
     -bg $dark_frame_bg -fg $dark_fg -relief flat -bd 1] -side left
 
+# Column control dropdown (replaces timestamp button)
+pack [menubutton $t.columnControl -text "Columns" -menu $t.columnControl.menu \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -padx 8 -pady 2] -side right -padx 2
+
+# Create column control menu
+menu $t.columnControl.menu -bg $dark_bg -fg $dark_fg -activebackground $dark_button_active \
+    -relief flat -bd 1
+
+# Add column toggle options
+$t.columnControl.menu add checkbutton -label "Show Time" -variable ShowTimestamps \
+    -command "toggleColumnDisplay"
+
+$t.columnControl.menu add checkbutton -label "Show Module" -variable ShowModule \
+    -command "toggleColumnDisplay"
+
+$t.columnControl.menu add checkbutton -label "Show UID" -variable ShowUID \
+    -command "toggleColumnDisplay"
+
+$t.columnControl.menu add checkbutton -label "Show PID" -variable ShowPID \
+    -command "toggleColumnDisplay"
+
+$t.columnControl.menu add checkbutton -label "Show TID" -variable ShowTID \
+    -command "toggleColumnDisplay"
+
+$t.columnControl.menu add separator
+
+$t.columnControl.menu add command -label "Show All Columns" -command "showAllColumns"
+
+$t.columnControl.menu add command -label "Hide All Columns" -command "hideAllColumns"
+
 #------------------------------------------------------------------------------
 # Menu Procedures
 #------------------------------------------------------------------------------
@@ -296,48 +327,6 @@ pack $r -side right -anchor e -fill both -expand yes -padx 5 -pady 5
 # Filter Controls
 #------------------------------------------------------------------------------
 
-# Time Filter Section
-set timeFilter [frame .p.rf.timefilter -bg $dark_bg]
-pack $timeFilter -fill x -pady 2
-
-# Time filter label
-pack [label $timeFilter.label -text "Time Filter:" -bg $dark_bg -fg $dark_fg] -side left
-
-# Start time
-pack [label $timeFilter.startlabel -text "From:" -bg $dark_bg -fg $dark_fg] -side left
-pack [entry $timeFilter.starttime -textvariable TimeFilterStart -bg $dark_entry_bg -fg $dark_entry_fg \
-    -insertbackground $dark_fg -relief flat -bd 1 -width 16] -side left -padx 2
-
-# End time  
-pack [label $timeFilter.endlabel -text "To:" -bg $dark_bg -fg $dark_fg] -side left
-pack [entry $timeFilter.endtime -textvariable TimeFilterEnd -bg $dark_entry_bg -fg $dark_entry_fg \
-    -insertbackground $dark_fg -relief flat -bd 1 -width 16] -side left -padx 2
-
-# Time filter buttons
-pack [button $timeFilter.clear -text "Clear Time" -command "clearTimeFilter" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
-
-pack [button $timeFilter.apply -text "Apply Time Filter" -command "applyTimeFilter" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
-
-# Quick time presets
-pack [button $timeFilter.last1h -text "Last 1H" -command "setTimeFilterLast 1" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 6 -pady 2] -side left -padx 1
-
-pack [button $timeFilter.last6h -text "Last 6H" -command "setTimeFilterLast 6" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 6 -pady 2] -side left -padx 1
-
-pack [button $timeFilter.last24h -text "Last 24H" -command "setTimeFilterLast 24" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 6 -pady 2] -side left -padx 1
-
-# Bind time filter entries
-bind $timeFilter.starttime <Return> "applyTimeFilter"
-bind $timeFilter.endtime <Return> "applyTimeFilter"
 
 # Log Level and Process/Tag filters
 set hks [frame .p.rf.hks -bg $dark_bg]
@@ -639,116 +628,209 @@ proc wrapMenu {} {
 wrapMenu
 
 #------------------------------------------------------------------------------
-# Time Filter Procedures
+# Column Control Procedures
 #------------------------------------------------------------------------------
 
-# Clear time filter
-proc clearTimeFilter {} {
-    global TimeFilterStart TimeFilterEnd
-    set TimeFilterStart ""
-    set TimeFilterEnd ""
-    applyTimeFilter
+# Toggle column display when menu items are clicked
+proc toggleColumnDisplay {} {
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
+    
+    puts "Column settings: Timestamps=$ShowTimestamps, Module=$ShowModule, UID=$ShowUID, PID=$ShowPID, TID=$ShowTID"
+    
+    # Clear log view to apply new column settings
+    clearLogView
 }
 
-# Set time filter to last N hours
-proc setTimeFilterLast {hours} {
-    global TimeFilterStart TimeFilterEnd
+# Show all columns
+proc showAllColumns {} {
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
     
-    set currentTime [clock seconds]
-    set startTime [expr {$currentTime - ($hours * 3600)}]
+    set ShowTimestamps 1
+    set ShowModule 1
+    set ShowUID 1
+    set ShowPID 1
+    set ShowTID 1
     
-    set TimeFilterEnd [clock format $currentTime -format "%Y-%m-%d %H:%M:%S"]
-    set TimeFilterStart [clock format $startTime -format "%Y-%m-%d %H:%M:%S"]
-    
-    applyTimeFilter
+    puts "All columns enabled"
+    clearLogView
 }
 
-# Apply time filter
-proc applyTimeFilter {} {
-    global TimeFilterStart TimeFilterEnd TimeFilterActive
+# Hide all columns
+proc hideAllColumns {} {
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
     
-    if {$TimeFilterStart ne "" || $TimeFilterEnd ne ""} {
-        set TimeFilterActive 1
-        puts "Time Filter Applied: $TimeFilterStart to $TimeFilterEnd"
-        # Trigger log refresh with time filter
-        after 300 openSource
-    } else {
-        set TimeFilterActive 0
-        puts "Time Filter Cleared"
-        after 300 openSource
-    }
+    set ShowTimestamps 0
+    set ShowModule 0
+    set ShowUID 0
+    set ShowPID 0
+    set ShowTID 0
+    
+    puts "All columns hidden"
+    clearLogView
 }
 
-# Parse time string to seconds
-proc parseTimeString {timeStr} {
-    # Support multiple time formats
-    set formats {
-        "%Y-%m-%d %H:%M:%S"
-        "%Y-%m-%d %H:%M"
-        "%m/%d/%Y %H:%M:%S"
-        "%m/%d/%Y %H:%M"
-        "%d/%m/%Y %H:%M:%S"
-        "%d/%m/%Y %H:%M"
+# Process log line based on column display settings
+proc removeTimestamps {logLine} {
+    global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
+    
+    # If all columns are shown, return original line
+    if {$ShowTimestamps && $ShowModule && $ShowUID && $ShowPID && $ShowTID} {
+        return $logLine
     }
     
-    foreach format $formats {
-        if {[catch {clock scan $timeStr -format $format} result]} {
-            continue
-        } else {
-            return $result
+    # Remove Android log timestamp if needed
+    set processedLine $logLine
+    if {!$ShowTimestamps} {
+        # Remove Android log timestamp (MM-DD HH:MM:SS.mmm format)
+        if {[regexp {^(\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\s+(.*)} $processedLine match timestamp rest]} {
+            set processedLine $rest
+        } elseif {[regexp {^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(.*)} $processedLine match timestamp rest]} {
+            set processedLine $rest
+        } elseif {[regexp {^(\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2})\s+(.*)} $processedLine match timestamp rest]} {
+            set processedLine $rest
         }
     }
     
-    # Try default parsing
-    if {[catch {clock scan $timeStr} result]} {
-        return -1
-    } else {
+    # Format columns based on display settings
+    return [formatLogColumns $processedLine]
+}
+
+# Format log columns for better alignment
+proc formatLogColumns {logLine} {
+    global ShowModule ShowUID ShowPID ShowTID
+    
+    # Handle different Android log formats with column visibility control
+    
+    # Format 1: Module PID TID Level Component: Message (like radio, gps)
+    if {[regexp {^([a-zA-Z]+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid level component message]} {
+        set result ""
+        
+        # Add module if enabled
+        if {$ShowModule} {
+            append result [format "%-12s" $module]
+        }
+        
+        # Add PID if enabled
+        if {$ShowPID} {
+            append result " " [format "%-8s" $pid]
+        }
+        
+        # Add TID if enabled
+        if {$ShowTID} {
+            append result " " [format "%-8s" $tid]
+        }
+        
+        # Add level and component
+        append result " " [format "%-3s" $level] " " [format "%-20s" $component] ": $message"
+        
         return $result
     }
+    
+    # Format 2: Module PID TID TID Level Component: Message
+    if {[regexp {^([a-zA-Z]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid tid2 level component message]} {
+        set result ""
+        
+        # Add module if enabled
+        if {$ShowModule} {
+            append result [format "%-12s" $module]
+        }
+        
+        # Add PID if enabled
+        if {$ShowPID} {
+            append result " " [format "%-8s" $pid]
+        }
+        
+        # Add TIDs if enabled
+        if {$ShowTID} {
+            append result " " [format "%-8s" $tid] " " [format "%-8s" $tid2]
+        }
+        
+        # Add level and component
+        append result " " [format "%-3s" $level] " " [format "%-20s" $component] ": $message"
+        
+        return $result
+    }
+    
+    # Format 3: PID TID TID Level Tag: Message (standard Android)
+    if {[regexp {^(\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid tid2 level tag message]} {
+        set result ""
+        
+        # Add PID if enabled
+        if {$ShowPID} {
+            append result [format "%-12s" $pid]
+        }
+        
+        # Add TIDs if enabled
+        if {$ShowTID} {
+            append result " " [format "%-8s" $tid] " " [format "%-8s" $tid2]
+        }
+        
+        # Add level and tag
+        append result " " [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
+        
+        return $result
+    }
+    
+    # Format 4: PID TID Level Tag: Message (without second TID)
+    if {[regexp {^(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid level tag message]} {
+        set result ""
+        
+        # Add PID if enabled
+        if {$ShowPID} {
+            append result [format "%-12s" $pid]
+        }
+        
+        # Add TID if enabled
+        if {$ShowTID} {
+            append result " " [format "%-8s" $tid]
+        }
+        
+        # Add level and tag
+        append result " " [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
+        
+        return $result
+    }
+    
+    # Format 5: Just Level Tag: Message (simple format)
+    if {[regexp {^([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
+        set formattedLevel [format "%-3s" $level]
+        set formattedTag [format "%-20s" $tag]
+        
+        return "$formattedLevel $formattedTag: $message"
+    }
+    
+    # Format 6: Handle lines that don't match standard patterns
+    # Try to extract level and tag from any line
+    if {[regexp {([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
+        # Trim extra spaces from tag name
+        set tag [string trim $tag]
+        set formattedLevel [format "%-3s" $level]
+        set formattedTag [format "%-20s" $tag]
+        
+        return "$formattedLevel $formattedTag: $message"
+    }
+    
+    # Format 7: Handle lines with module but no PID/TID (like "radio D Component: Message")
+    if {[regexp {^([a-zA-Z]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module level component message]} {
+        # Trim extra spaces from component name
+        set component [string trim $component]
+        set result ""
+        
+        # Add module if enabled
+        if {$ShowModule} {
+            append result [format "%-12s" $module]
+        }
+        
+        # Add level and component
+        append result " " [format "%-3s" $level] " " [format "%-20s" $component] ": $message"
+        
+        return $result
+    }
+    
+    # If no standard format found, return original line
+    return $logLine
 }
 
-# Check if log line matches time filter
-proc matchesTimeFilter {logLine} {
-    global TimeFilterStart TimeFilterEnd TimeFilterActive
-    
-    if {!$TimeFilterActive} {
-        return 1
-    }
-    
-    # Extract timestamp from log line (assuming standard Android log format)
-    if {[regexp {^(\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})} $logLine match timestamp]} {
-        # Convert Android log timestamp to standard format
-        set currentYear [clock format [clock seconds] -format "%Y"]
-        set fullTimestamp "$currentYear-$timestamp"
-        
-        # Parse the timestamp
-        if {[catch {clock scan $fullTimestamp -format "%Y-%m-%d %H:%M:%S.%N"} logTime]} {
-            # If parsing fails, allow the line through
-            return 1
-        }
-        
-        # Check start time filter
-        if {$TimeFilterStart ne ""} {
-            set startTime [parseTimeString $TimeFilterStart]
-            if {$startTime != -1 && $logTime < $startTime} {
-                return 0
-            }
-        }
-        
-        # Check end time filter
-        if {$TimeFilterEnd ne ""} {
-            set endTime [parseTimeString $TimeFilterEnd]
-            if {$endTime != -1 && $logTime > $endTime} {
-                return 0
-            }
-        }
-        
-        return 1
-    }
-    
-    # If no timestamp found, allow the line through
-    return 1
-}
 
 #==============================================================================
 # End of Main Window UI
