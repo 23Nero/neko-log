@@ -3,6 +3,74 @@
 #==============================================================================
 
 #------------------------------------------------------------------------------
+# Modern Rounded Styles
+#------------------------------------------------------------------------------
+
+# Configure modern rounded button styles with shadow effect
+ttk::style configure Rounded.TButton \
+    -background #4A90E2 -foreground white \
+    -relief raised -borderwidth 3 \
+    -padding {12 6} -font "TkDefaultFont 9 bold" \
+    -lightcolor #6BB6FF -darkcolor #2C5F8A
+ttk::style map Rounded.TButton \
+    -background {active #357ABD pressed #2C5F8A} \
+    -lightcolor {active #5A9FE8 pressed #4A8FCC} \
+    -darkcolor {active #1E4A6B pressed #0F2A3B}
+
+ttk::style configure Rounded.TMenubutton \
+    -background #8E44AD -foreground white \
+    -relief raised -borderwidth 3 \
+    -padding {8 4} -font "TkDefaultFont 9 bold" \
+    -lightcolor #B19CD9 -darkcolor #6A3480
+ttk::style map Rounded.TMenubutton \
+    -background {active #7D3C98 pressed #6A3480} \
+    -lightcolor {active #A68CC9 pressed #9B7BC9} \
+    -darkcolor {active #5A2A70 pressed #4A1A60}
+
+# Clear button style with enhanced 3D effect
+ttk::style configure Clear.TButton \
+    -background #E74C3C -foreground white \
+    -relief raised -borderwidth 3 \
+    -padding {8 4} -font "TkDefaultFont 8 bold" \
+    -lightcolor #F1948A -darkcolor #A93226
+ttk::style map Clear.TButton \
+    -background {active #C0392B pressed #A93226} \
+    -lightcolor {active #E67E22 pressed #D35400} \
+    -darkcolor {active #922B21 pressed #7B241C}
+
+# Process button style
+ttk::style configure Process.TButton \
+    -background #27AE60 -foreground white \
+    -relief raised -borderwidth 2 \
+    -padding {8 2} -font "TkDefaultFont 8 bold"
+ttk::style map Process.TButton \
+    -background {active #229954 pressed #1E8449}
+
+# OR button style
+ttk::style configure OR.TButton \
+    -background #9B59B6 -foreground white \
+    -relief raised -borderwidth 2 \
+    -padding {8 2} -font "TkDefaultFont 8 bold"
+ttk::style map OR.TButton \
+    -background {active #8E44AD pressed #7D3C98}
+
+# Clear Log button style
+ttk::style configure ClearLog.TButton \
+    -background #E67E22 -foreground white \
+    -relief raised -borderwidth 2 \
+    -padding {12 4} -font "TkDefaultFont 9 bold"
+ttk::style map ClearLog.TButton \
+    -background {active #D35400 pressed #BA4A00}
+
+# Search button style
+ttk::style configure Search.TButton \
+    -background #3498DB -foreground white \
+    -relief raised -borderwidth 2 \
+    -padding {8 2} -font "TkDefaultFont 10 bold"
+ttk::style map Search.TButton \
+    -background {active #2980B9 pressed #1F618D}
+
+#------------------------------------------------------------------------------
 # Helper Procedures
 #------------------------------------------------------------------------------
 
@@ -68,10 +136,10 @@ pack [label .b.linecount -text "0" -relief ridge -bg $dark_frame_bg -fg $dark_fg
 pack [label .b.eof -text $EOFLabel -relief ridge -fg red -bg $dark_frame_bg] -side left
 pack [label .b.source -text "Source:" -relief ridge -bg $dark_frame_bg -fg $dark_fg] -side left
 
-# Rounded button style
-pack [button .b.editor -text "Editor" -command openEditor \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
+# Modern rounded button style with ttk
+ttk::button .b.editor -text "Editor" -command openEditor \
+    -style "Rounded.TButton"
+pack .b.editor -side left -padx 2
 
 # Right side controls
 pack [label .b.zoom -text "100%" -relief ridge -bg $dark_frame_bg -fg $dark_fg] -side right
@@ -146,10 +214,9 @@ menu .mbar.v -tearoff 0 -bg $dark_frame_bg -fg $dark_fg \
 set t [frame .top -bg $dark_bg]
 pack $t -side top -fill x -padx 5
 
-# Rounded menu button
-button $t.menu -text "Menus" -command "menuLogcatch $t.menu" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 12 -pady 4
+# Rounded menu button with ttk
+ttk::button $t.menu -text "Menus" -command "menuLogcatch $t.menu" \
+    -style "Rounded.TButton"
 pack $t.menu -side left -padx 2
 
 # Rounded source frame
@@ -158,9 +225,9 @@ pack [labelframe $t.sources -text "Source: " -labelanchor w \
 
 
 # Column control dropdown (replaces timestamp button)
-pack [menubutton $t.columnControl -text "Columns" -menu $t.columnControl.menu \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side right -padx 2
+ttk::menubutton $t.columnControl -text "Columns" -menu $t.columnControl.menu \
+    -style "Rounded.TMenubutton"
+pack $t.columnControl -side right -padx 2
 
 # Create column control menu
 menu $t.columnControl.menu -bg $dark_bg -fg $dark_fg -activebackground $dark_button_active \
@@ -353,8 +420,17 @@ pack [labelframe $hks.loglevelframe -text "LogLevel: " -labelanchor w \
     -bg $dark_frame_bg -fg $dark_fg -relief flat -bd 1] \
     -side left -padx 2
 set LogLevelView ".p.rf.hks.loglevelframe.loglevel"
-pack [ttk::combobox $LogLevelView -textvariable LogLevel(selected) \
-    -state readonly -values $LogLevelsLong -width 7] -side left
+# Modern LogLevel combobox with custom styling
+ttk::combobox $LogLevelView -textvariable LogLevel(selected) \
+    -state readonly -values $LogLevelsLong -width 7
+# Configure modern style
+ttk::style configure Modern.TCombobox \
+    -fieldbackground #2C3E50 -foreground white -borderwidth 2 \
+    -relief raised -arrowcolor white
+ttk::style map Modern.TCombobox \
+    -fieldbackground {readonly #2C3E50} \
+    -foreground {readonly white}
+pack $LogLevelView -side left
 bind $LogLevelView <<ComboboxSelected>> "after 300 openSource"
 
 # Case sensitivity toggle (if GNU Awk is available)
@@ -368,26 +444,26 @@ if {$UseGnuAwk} {
 # Process filter
 set wProcessFilter $hks.process
 pack [label $hks.labelprocess -text "Process Filter: " -bg $dark_bg -fg $dark_fg] -side left
-pack [button $wProcessFilter -command "after 0 showProcessList $wProcessFilter" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side left
+ttk::button $wProcessFilter -command "after 0 showProcessList $wProcessFilter" \
+    -style "Process.TButton"
+pack $wProcessFilter -side left
 
 # Process/Tag operator (AND/OR)
 set wProcessAndOr $hks.or
-pack [button $wProcessAndOr -text " OR " \
+ttk::button $wProcessAndOr -text " OR " \
     -command "changeProcessTagComplex $hks.or" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side left
+    -style "OR.TButton"
+pack $wProcessAndOr -side left
 
 # Tag filter
 pack [label $hks.taglbl -text "Tag Filter: " -bg $dark_bg -fg $dark_fg] -side left
 pack [entry $hks.tagent -textvariable TagFilter -bg $dark_entry_bg -fg $dark_entry_fg \
     -insertbackground $dark_fg -relief flat -bd 1] \
     -side left -fill x -expand yes
-pack [button $hks.tagclr -text "Clear" \
+ttk::button $hks.tagclr -text "Clear" \
     -command "set TagFilter \"\"" -takefocus 0 \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side right
+    -style "Clear.TButton"
+pack $hks.tagclr -side right
 bind $hks.tagent <Return> openSource
 
 # Inclusive filter
@@ -397,10 +473,10 @@ pack [label $filsi.label -text "Inclusive Filter:" -bg $dark_bg -fg $dark_fg] -s
 pack [entry $filsi.entry -textvariable iFilter -bg $dark_entry_bg -fg $dark_entry_fg \
     -insertbackground $dark_fg -relief flat -bd 1] \
     -side left -expand yes -fill x
-pack [button $filsi.clear -text "Clear" \
+ttk::button $filsi.clear -text "Clear" \
     -command "set iFilter \"\"" -takefocus 0 \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side right
+    -style "Clear.TButton"
+pack $filsi.clear -side right
 
 # Exclusive filter
 set filse [frame .p.rf.filse -bg $dark_bg]
@@ -409,10 +485,10 @@ pack [label $filse.label -text "Exclusive Filter:" -bg $dark_bg -fg $dark_fg] -s
 pack [entry $filse.entry -textvariable eFilter -bg $dark_entry_bg -fg $dark_entry_fg \
     -insertbackground $dark_fg -relief flat -bd 1] \
     -side left -expand yes -fill x
-pack [button $filse.clear -text "Clear" \
+ttk::button $filse.clear -text "Clear" \
     -command "set eFilter \"\"" -takefocus 0 \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side right
+    -style "Clear.TButton"
+pack $filse.clear -side right
 
 # Bind filter entries after both are created
 bind $filsi.entry <Return> "updateFilter $filsi.entry $filse.entry"
@@ -426,9 +502,9 @@ set fsrch [frame .p.rf.search -bg $dark_bg]
 pack $fsrch -fill x
 
 # Clear Log button with rounded style
-pack [button $fsrch.clear -text "Clear Log" -command clearLogView \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 12 -pady 4] -side right
+ttk::button $fsrch.clear -text "Clear Log" -command clearLogView \
+    -style "ClearLog.TButton"
+pack $fsrch.clear -side right
 
 # Highlight label
 pack [label $fsrch.highlight -text "Highlight:" -bg $dark_bg -fg $dark_fg] -side left
@@ -494,11 +570,13 @@ puts "TextView Options: $TextViewColorOptions"
 
 # Scrollbars (create first)
 scrollbar $r.s0 -orient horizontal -command "$r.l xview" \
-    -bg $dark_frame_bg -troughcolor $dark_bg \
-    -activebackground $dark_button_bg -relief flat -bd 0
+    -bg #505050 -troughcolor $dark_bg \
+    -activebackground #707070 -relief raised -bd 1 \
+    -highlightthickness 0 -width 12
 scrollbar $r.s1 -orient vertical -command "$r.l yview" \
-    -bg $dark_frame_bg -troughcolor $dark_bg \
-    -activebackground $dark_button_bg -relief flat -bd 0
+    -bg #505050 -troughcolor $dark_bg \
+    -activebackground #707070 -relief raised -bd 1 \
+    -highlightthickness 0 -width 12
 
 # Main log content text widget
 eval text $r.l $TextViewColorOptions \
@@ -937,13 +1015,13 @@ proc openSearchDialog {} {
     pack $navFrame -side left -padx 5
     
     # Search navigation buttons (VS Code style with Prev/Next)
-    pack [button $navFrame.prev -text "Prev" -command "findPrevious" \
-        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-        -relief flat -bd 0 -padx 8 -pady 2 -font "TkDefaultFont 10 bold"] -side left -padx 1
+    ttk::button $navFrame.prev -text "Prev" -command "findPrevious" \
+        -style "Search.TButton"
+    pack $navFrame.prev -side left -padx 1
     
-    pack [button $navFrame.next -text "Next" -command "findNext" \
-        -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-        -relief flat -bd 0 -padx 8 -pady 2 -font "TkDefaultFont 10 bold"] -side left -padx 1
+    ttk::button $navFrame.next -text "Next" -command "findNext" \
+        -style "Search.TButton"
+    pack $navFrame.next -side left -padx 1
     
     # Bottom row: Status and line info
     set bottomFrame [frame $searchFrame.bottom -bg $dark_bg]
