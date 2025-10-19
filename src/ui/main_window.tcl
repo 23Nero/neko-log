@@ -1137,8 +1137,8 @@ proc highlightAllMatches {} {
         
         while {[set pos [string first $searchTextLower $lineLower $start]] != -1} {
             set lineStart "$lineNum.0"
-            set matchStart "$lineNum.[expr {$pos + 1}]"
-            set matchEnd "$lineNum.[expr {$pos + [string length $searchText] + 1}]"
+            set matchStart "$lineNum.$pos"
+            set matchEnd "$lineNum.[expr {$pos + [string length $searchText]}]"
             
             # Add search highlight tag (ensure proper coverage)
             $logview tag add searchHighlight $matchStart $matchEnd
