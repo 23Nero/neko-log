@@ -24,7 +24,7 @@ global logview
 
 
 proc changeFontSize {fName fSize {delta 0}} {
-    global logview
+    global logview DefaultFontSize
     upvar $fName fontName $fSize fontSize
     if {$delta > 0} {
         incr fontSize
@@ -32,7 +32,30 @@ proc changeFontSize {fName fSize {delta 0}} {
         incr fontSize -1
     }
     font config $fontName -size $fontSize
+    updateZoomIndicator $fontSize
     # puts "$fontName $fontSize"
+}
+
+# Reset font size to default
+proc resetFontSize {fName fSize defaultSize} {
+    global logview
+    upvar $fName fontName $fSize fontSize
+    set fontSize $defaultSize
+    font config $fontName -size $fontSize
+    updateZoomIndicator $fontSize
+    puts "Font size reset to $fontSize"
+}
+
+# Update zoom level indicator in status bar
+proc updateZoomIndicator {currentSize} {
+    global DefaultFontSize
+    if {![info exists DefaultFontSize] || $DefaultFontSize == 0} {
+        set DefaultFontSize 10
+    }
+    set zoomPercent [expr {int(($currentSize * 100.0) / $DefaultFontSize)}]
+    if {[winfo exists .b.zoom]} {
+        .b.zoom configure -text "${zoomPercent}%"
+    }
 }
 
 proc getTag {loglevel} {

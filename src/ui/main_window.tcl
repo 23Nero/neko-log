@@ -79,6 +79,7 @@ pack [button .b.editor -text "Editor" -command openEditor \
     -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
 
 # Right side controls
+pack [label .b.zoom -text "100%" -relief ridge -bg $dark_frame_bg -fg $dark_fg] -side right
 pack [checkbutton .b.tracktail -text "TrackTail" -command "trackTail" \
     -variable TrackTail -relief ridge -bg $dark_frame_bg -fg $dark_fg \
     -selectcolor $dark_button_bg -activebackground $dark_frame_bg] -side right -padx 3
@@ -128,6 +129,22 @@ menu .mbar.i.f -bg $dark_frame_bg -fg $dark_fg \
     -selectcolor $dark_button_bg
 .mbar.i.f add command -label "Select File" -command "loadFile" -underline 0
 .mbar.i.f add separator
+
+# View menu
+.mbar add cascade -menu .mbar.v -label "View" -underline 0
+menu .mbar.v -tearoff 0 -bg $dark_frame_bg -fg $dark_fg \
+    -activebackground $dark_button_bg -activeforeground $dark_button_fg \
+    -selectcolor $dark_button_bg
+.mbar.v add command -label "Zoom In" -command "changeFontSize LogViewFontName LogViewFontSize 1" \
+    -accelerator "Ctrl++"
+.mbar.v add command -label "Zoom Out" -command "changeFontSize LogViewFontName LogViewFontSize -1" \
+    -accelerator "Ctrl+-"
+.mbar.v add command -label "Reset Zoom" -command "resetFontSize LogViewFontName LogViewFontSize \$DefaultFontSize" \
+    -accelerator "Ctrl+0"
+.mbar.v add separator
+.mbar.v add command -label "Toggle Line Numbers" -command "toggleLineNumbers"
+.mbar.v add separator
+.mbar.v add command -label "Search" -command "openSearchDialog" -accelerator "Ctrl+F"
 
 #------------------------------------------------------------------------------
 # Top Toolbar
@@ -626,14 +643,29 @@ bind $logview <2> {tk_popup .logmenu %X %Y}
 
 $logview config -font $LogViewFontName
 set LogViewFontSize [font config $LogViewFontName -size]
+set DefaultFontSize $LogViewFontSize
 
-# Platform-specific font zoom bindings
+# Platform-specific font zoom bindings (mouse wheel)
 if {$OS eq "Linux"} {
     bind $logview <Control-Button-4> "+ changeFontSize LogViewFontName LogViewFontSize 1"
     bind $logview <Control-Button-5> "+ changeFontSize LogViewFontName LogViewFontSize -1"
 } else {
     bind $logview <Control-MouseWheel> "+ changeFontSize LogViewFontName LogViewFontSize %D"
 }
+
+# VS Code-style keyboard shortcuts for zoom
+# Zoom In: Ctrl+Plus and Ctrl+Equal (since + and = share the same key)
+bind . <Control-plus> "+ changeFontSize LogViewFontName LogViewFontSize 1"
+bind . <Control-equal> "+ changeFontSize LogViewFontName LogViewFontSize 1"
+bind . <Control-KP_Add> "+ changeFontSize LogViewFontName LogViewFontSize 1"
+
+# Zoom Out: Ctrl+Minus
+bind . <Control-minus> "+ changeFontSize LogViewFontName LogViewFontSize -1"
+bind . <Control-KP_Subtract> "+ changeFontSize LogViewFontName LogViewFontSize -1"
+
+# Reset Zoom: Ctrl+0
+bind . <Control-0> "+ resetFontSize LogViewFontName LogViewFontSize \$DefaultFontSize"
+bind . <Control-KP_0> "+ resetFontSize LogViewFontName LogViewFontSize \$DefaultFontSize"
 
 #------------------------------------------------------------------------------
 # Wrap Mode Menu
