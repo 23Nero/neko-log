@@ -1,6 +1,11 @@
 #!/bin/bash
 
-cwd=$(dirname $0)
+# Get the directory of this script, works with both source and execute
+if [ -n "${BASH_SOURCE[0]}" ]; then
+    cwd=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+else
+    cwd=$(cd "$(dirname "$0")" && pwd)
+fi
 echo "run in" $cwd
 
 
@@ -52,7 +57,6 @@ done
 if [ "$version" = "0.0" ]
 then
     echo "No usable wish found"
-    exit 1
 fi
 
 
@@ -67,7 +71,7 @@ fi
 
 if [ "$inBG" -eq 1 ]
 then
-    $WISH_PATH $cwd/src/main.tcl --dir $cwd/src &
+    $WISH_PATH $cwd/../src/main.tcl --dir $cwd/../src &
 else
-    $WISH_PATH $cwd/src/main.tcl --dir $cwd/src
+    $WISH_PATH $cwd/../src/main.tcl --dir $cwd/../src
 fi

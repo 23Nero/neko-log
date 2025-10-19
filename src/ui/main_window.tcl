@@ -748,11 +748,11 @@ proc removeTimestamps {logLine} {
     set processedLine $logLine
     if {!$ShowTimestamps} {
         # Remove Android log timestamp (MM-DD HH:MM:SS.mmm format)
-        if {[regexp {^(\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\s+(.*)} $processedLine match timestamp rest]} {
+        if {[regexp {^([0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3})\s+(.*)} $processedLine match timestamp rest]} {
             set processedLine $rest
-        } elseif {[regexp {^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(.*)} $processedLine match timestamp rest]} {
+        } elseif {[regexp {^([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})\s+(.*)} $processedLine match timestamp rest]} {
             set processedLine $rest
-        } elseif {[regexp {^(\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2})\s+(.*)} $processedLine match timestamp rest]} {
+        } elseif {[regexp {^([0-9]{2}/[0-9]{2}/[0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2})\s+(.*)} $processedLine match timestamp rest]} {
             set processedLine $rest
         }
     }
@@ -766,37 +766,39 @@ proc formatLogColumns {logLine} {
     global ShowModule ShowUID ShowPID ShowTID
     
     # Fast pattern matching with optimized regex
-    # Format 1: Module PID TID Level Component: Message (like radio, gps)
-    if {[regexp {^([a-zA-Z]+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid level component message]} {
-        return [formatLogColumnsFast $module $pid $tid "" $level $component $message]
+    # Format 1: Module UID PID TID Level Component: Message (full format with module)
+    if {[regexp {^([a-zA-Z]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module uid pid tid level component message]} {
+        return [formatLogColumnsFast $module $uid $pid $tid $level $component $message]
     }
     
-    # Format 2: Module PID TID TID Level Component: Message
-    if {[regexp {^([a-zA-Z]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid tid2 level component message]} {
-        return [formatLogColumnsFast $module $pid $tid $tid2 $level $component $message]
+    # Format 2: UID PID TID Level Tag: Message (standard Android threadtime)
+    if {[regexp {^([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match uid pid tid level tag message]} {
+        return [formatLogColumnsFast "" $uid $pid $tid $level $tag $message]
     }
     
-    # Format 3: PID TID TID Level Tag: Message (standard Android)
-    if {[regexp {^(\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid tid2 level tag message]} {
-        return [formatLogColumnsFast "" $pid $tid $tid2 $level $tag $message]
+    # Format 3: Module PID TID Level Component: Message (no UID)
+    if {[regexp {^([a-zA-Z]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid level component message]} {
+        return [formatLogColumnsFast $module "" $pid $tid $level $component $message]
     }
     
-    # Format 4: PID TID Level Tag: Message (without second TID)
-    if {[regexp {^(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid level tag message]} {
+    # Format 4: PID TID Level Tag: Message (no UID)
+    if {[regexp {^([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid level tag message]} {
         set result ""
         
         # Add PID if enabled
         if {$ShowPID} {
-            append result [format "%-12s" $pid]
+            append result [format "%-8s" $pid]
         }
         
         # Add TID if enabled
         if {$ShowTID} {
-            append result " " [format "%-8s" $tid]
+            if {$ShowPID} {append result " "}
+            append result [format "%-8s" $tid]
         }
         
         # Add level and tag
-        append result " " [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
+        if {$ShowPID || $ShowTID} {append result " "}
+        append result [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
         
         return $result
     }
@@ -842,7 +844,7 @@ proc formatLogColumns {logLine} {
 }
 
 # Fast column formatting
-proc formatLogColumnsFast {module pid tid tid2 level tag message} {
+proc formatLogColumnsFast {module uid pid tid level tag message} {
     global ShowModule ShowUID ShowPID ShowTID
     
     set result ""
@@ -854,10 +856,17 @@ proc formatLogColumnsFast {module pid tid tid2 level tag message} {
         set needSpace 1
     }
     
+    # Add UID if enabled
+    if {$ShowUID && $uid ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-8s" $uid]
+        set needSpace 1
+    }
+    
     # Add PID if enabled
     if {$ShowPID && $pid ne ""} {
         if {$needSpace} {append result " "}
-        append result [format "%-12s" $pid]
+        append result [format "%-8s" $pid]
         set needSpace 1
     }
     
@@ -865,9 +874,6 @@ proc formatLogColumnsFast {module pid tid tid2 level tag message} {
     if {$ShowTID && $tid ne ""} {
         if {$needSpace} {append result " "}
         append result [format "%-8s" $tid]
-        if {$tid2 ne ""} {
-            append result " " [format "%-8s" $tid2]
-        }
         set needSpace 1
     }
     
@@ -888,6 +894,7 @@ proc formatLogColumnsFast {module pid tid tid2 level tag message} {
 # Global variables for search
 set searchDialog ""
 set searchText ""
+set lastSearchText ""
 set searchResults {}
 set currentSearchIndex 0
 
@@ -970,10 +977,17 @@ proc closeSearchDialog {} {
 
 # Find next occurrence
 proc findNext {} {
-    global searchText searchResults currentSearchIndex logview showLineNumbers
+    global searchText lastSearchText searchResults currentSearchIndex logview showLineNumbers
     
     if {$searchText eq ""} {
         return
+    }
+    
+    # If search text changed, clear old results and search again
+    if {$searchText ne $lastSearchText} {
+        set searchResults {}
+        set currentSearchIndex -1
+        set lastSearchText $searchText
     }
     
     # If no results cached, search all
@@ -1012,9 +1026,30 @@ proc findNext {} {
 
 # Find previous occurrence
 proc findPrevious {} {
-    global searchText searchResults currentSearchIndex logview showLineNumbers
+    global searchText lastSearchText searchResults currentSearchIndex logview showLineNumbers
     
     if {$searchText eq ""} {
+        return
+    }
+    
+    # If search text changed, clear old results and search again
+    if {$searchText ne $lastSearchText} {
+        set searchResults {}
+        set currentSearchIndex 0
+        set lastSearchText $searchText
+        performSearch
+        if {[llength $searchResults] == 0} {
+            tk_messageBox -title "Search" -message "No matches found" -type ok -icon info
+            return
+        }
+        # Start from last result when going backwards
+        set currentSearchIndex [expr {[llength $searchResults] - 1}]
+        set targetLine [lindex $searchResults $currentSearchIndex]
+        jumpToLine $targetLine
+        updateSearchStatus
+        if {[winfo exists .search]} {
+            focus .search.frame.top.entry
+        }
         return
     }
     
@@ -1144,7 +1179,7 @@ proc jumpToLine {lineNum} {
 
 # Clear search highlights
 proc clearSearch {} {
-    global logview searchText searchResults currentSearchIndex
+    global logview searchText lastSearchText searchResults currentSearchIndex
     
     # Clear all highlights
     $logview tag remove searchHighlight 1.0 end
@@ -1152,6 +1187,7 @@ proc clearSearch {} {
     
     # Reset search
     set searchText ""
+    set lastSearchText ""
     set searchResults {}
     set currentSearchIndex 0
     

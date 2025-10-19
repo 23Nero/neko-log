@@ -132,21 +132,30 @@ namespace eval ::LogCatch::Performance {
     
     # Fast timestamp removal
     proc removeTimestampsFast {line} {
-        global hideTimestamps
+        global ShowTimestamps ShowModule ShowUID ShowPID ShowTID
         
-        if {!$hideTimestamps} {
+        # If all columns are shown, return original line
+        if {$ShowTimestamps && $ShowModule && $ShowUID && $ShowPID && $ShowTID} {
             return $line
         }
         
-        # Optimized regex patterns for common timestamp formats
-        if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+(.*)} $line match content]} {
-            return $content
-        }
-        if {[regexp {^[0-9-]+\s+[0-9:]+\s+(.*)} $line match content]} {
-            return $content
+        # Remove timestamp if needed
+        set processedLine $line
+        if {!$ShowTimestamps} {
+            # Optimized regex patterns for common timestamp formats
+            if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+(.*)} $line match content]} {
+                set processedLine $content
+            } elseif {[regexp {^[0-9-]+\s+[0-9:]+\s+(.*)} $line match content]} {
+                set processedLine $content
+            }
         }
         
-        return $line
+        # Apply column formatting if any columns are hidden
+        if {!$ShowModule || !$ShowUID || !$ShowPID || !$ShowTID} {
+            set processedLine [formatLogColumns $processedLine]
+        }
+        
+        return $processedLine
     }
     
     # Fast tag processing
