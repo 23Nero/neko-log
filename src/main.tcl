@@ -48,7 +48,7 @@ global MaxRow TrackTail WrapMode OS PLATFORM
 global WaitingLabel WaitingFd ReadingLabel EOFLabel
 global Encoding ProcessPackageList ProcessFilters ProcessFiltersOld
 global ProcessFilterExpression FilterDeadProcess ProcessAndOrTag
-global ProcessTagFilter TagFilter IgnoreCaseFilter UseGnuAwk
+global ProcessTagFilter TagFilter IgnoreCaseFilter UseGnuAwk AwkFound
 global LogView LastLogLevel Win PollingUpdateTask Loading
 global NextFiles NextDevice LoadBufferSize
 global eFilter iFilter sWord sIdx sIndex pIndex sDir sCnt
@@ -126,6 +126,7 @@ set LastKeyPress ""
 set ClearAuto "none"
 set ProcessPackageList ""
 set UseGnuAwk [::LogCatch::State::get Config UseGnuAwk]
+set AwkFound [::LogCatch::State::get Config AwkFound]
 
 # Initialize UI status variables
 set statusOne .b.linecount
@@ -154,4 +155,31 @@ puts "Loading core procedures..."
 source $runDir/LogCatch.tcl
 
 puts "LogCatch loaded successfully!"
+
+# Check if awk is available and warn user
+if {!$AwkFound} {
+    puts "WARNING: awk not found!"
+    after 1000 {
+        global AwkFound PLATFORM
+        if {!$AwkFound} {
+            set msg "WARNING: 'awk' command not found!\n\n"
+            append msg "LogCatch requires 'awk' to filter and process log files.\n"
+            append msg "You will not be able to load log files until awk is installed.\n\n"
+            
+            if {$PLATFORM == "windows" || [info exists ::tcl_platform(os)] && $::tcl_platform(os) == "Windows NT"} {
+                append msg "Please install Git for Windows (recommended):\n"
+                append msg "  https://git-scm.com/download/win\n\n"
+                append msg "Git for Windows includes awk and other useful Unix tools."
+            } else {
+                append msg "Please install awk/gawk using your package manager."
+            }
+            
+            tk_messageBox \
+                -title "LogCatch - Missing Dependency" \
+                -message $msg \
+                -type ok \
+                -icon warning
+        }
+    }
+}
 
