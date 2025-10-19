@@ -590,11 +590,246 @@ eval text $r.l $TextViewColorOptions \
     -xscrollcommand \"$r.s0 set\" \
     -yscrollcommand \"syncScrollbar\" \
     -wrap $WrapMode -bg $dark_entry_bg -fg $dark_entry_fg \
-    -insertbackground $dark_fg -selectbackground $dark_button_bg \
-    -selectforeground $dark_button_fg
+    -insertbackground #ffffff -selectbackground $dark_button_bg \
+    -selectforeground $dark_button_fg \
+    -insertwidth 3 -insertofftime 300 -insertontime 600 \
+    -takefocus 1 -highlightthickness 1 -highlightcolor #4a90d9
 
 # Bind events
-bind $LogView <1> "focus $LogView"
+# Single click - position cursor
+bind $LogView <1> {
+    focus %W
+    %W mark set insert @%x,%y
+    %W mark set anchor insert
+    %W tag remove sel 1.0 end
+    highlightCurrentLine
+    break
+}
+
+# Click and drag - select text
+bind $LogView <B1-Motion> {
+    set pos [%W index @%x,%y]
+    if {[%W compare $pos < anchor]} {
+        %W tag remove sel 1.0 end
+        %W tag add sel $pos anchor
+    } else {
+        %W tag remove sel 1.0 end
+        %W tag add sel anchor $pos
+    }
+    %W mark set insert $pos
+    break
+}
+
+# Double click - select word
+bind $LogView <Double-1> {
+    focus %W
+    set pos [%W index @%x,%y]
+    set start [%W index "$pos wordstart"]
+    set end [%W index "$pos wordend"]
+    %W tag remove sel 1.0 end
+    %W tag add sel $start $end
+    %W mark set insert $end
+    break
+}
+
+# Triple click - select line
+bind $LogView <Triple-1> {
+    focus %W
+    set pos [%W index @%x,%y]
+    set start [%W index "$pos linestart"]
+    set end [%W index "$pos lineend"]
+    %W tag remove sel 1.0 end
+    %W tag add sel $start $end
+    %W mark set insert $end
+    break
+}
+
+# Shift+Click - extend selection
+bind $LogView <Shift-1> {
+    set pos [%W index @%x,%y]
+    if {[%W tag ranges sel] ne ""} {
+        set selStart [lindex [%W tag ranges sel] 0]
+        if {[%W compare $pos < $selStart]} {
+            %W tag remove sel 1.0 end
+            %W tag add sel $pos $selStart
+        } else {
+            %W tag remove sel 1.0 end
+            %W tag add sel $selStart $pos
+        }
+    } else {
+        if {[%W compare $pos < insert]} {
+            %W tag add sel $pos insert
+        } else {
+            %W tag add sel insert $pos
+        }
+    }
+    %W mark set insert $pos
+    break
+}
+
+# Arrow keys to move cursor
+bind $LogView <Up> {
+    %W mark set insert "insert - 1 line"
+    %W see insert
+    highlightCurrentLine
+    break
+}
+bind $LogView <Down> {
+    %W mark set insert "insert + 1 line"
+    %W see insert
+    highlightCurrentLine
+    break
+}
+bind $LogView <Left> {
+    %W mark set insert "insert - 1 char"
+    %W see insert
+    break
+}
+bind $LogView <Right> {
+    %W mark set insert "insert + 1 char"
+    %W see insert
+    break
+}
+
+# Home/End keys for line navigation
+bind $LogView <Home> {
+    %W mark set insert "insert linestart"
+    %W see insert
+    break
+}
+bind $LogView <End> {
+    %W mark set insert "insert lineend"
+    %W see insert
+    break
+}
+
+# Page Up/Down for page navigation
+bind $LogView <Prior> {
+    %W yview scroll -1 pages
+    %W mark set insert @0,0
+    highlightCurrentLine
+    break
+}
+bind $LogView <Next> {
+    %W yview scroll 1 pages
+    %W mark set insert @0,0
+    highlightCurrentLine
+    break
+}
+
+# Ctrl+Home/End for document navigation
+bind $LogView <Control-Home> {
+    %W mark set insert 1.0
+    %W see insert
+    highlightCurrentLine
+    break
+}
+bind $LogView <Control-End> {
+    %W mark set insert end
+    %W see insert
+    highlightCurrentLine
+    break
+}
+
+# Shift+Arrow keys for text selection
+bind $LogView <Shift-Up> {
+    set oldPos [%W index insert]
+    %W mark set insert "insert - 1 line"
+    if {[%W tag ranges sel] eq ""} {
+        %W tag add sel $oldPos insert
+    } else {
+        set selStart [lindex [%W tag ranges sel] 0]
+        set selEnd [lindex [%W tag ranges sel] 1]
+        if {[%W compare insert < $selStart]} {
+            %W tag remove sel 1.0 end
+            %W tag add sel insert $selEnd
+        } else {
+            %W tag remove sel 1.0 end
+            %W tag add sel $selStart insert
+        }
+    }
+    %W see insert
+    break
+}
+bind $LogView <Shift-Down> {
+    set oldPos [%W index insert]
+    %W mark set insert "insert + 1 line"
+    if {[%W tag ranges sel] eq ""} {
+        %W tag add sel $oldPos insert
+    } else {
+        set selStart [lindex [%W tag ranges sel] 0]
+        set selEnd [lindex [%W tag ranges sel] 1]
+        if {[%W compare insert > $selEnd]} {
+            %W tag remove sel 1.0 end
+            %W tag add sel $selStart insert
+        } else {
+            %W tag remove sel 1.0 end
+            %W tag add sel insert $selEnd
+        }
+    }
+    %W see insert
+    break
+}
+bind $LogView <Shift-Left> {
+    set oldPos [%W index insert]
+    %W mark set insert "insert - 1 char"
+    if {[%W tag ranges sel] eq ""} {
+        %W tag add sel insert $oldPos
+    } else {
+        set selStart [lindex [%W tag ranges sel] 0]
+        set selEnd [lindex [%W tag ranges sel] 1]
+        if {[%W compare insert < $selStart]} {
+            %W tag remove sel 1.0 end
+            %W tag add sel insert $selEnd
+        } else {
+            %W tag remove sel 1.0 end
+            %W tag add sel $selStart insert
+        }
+    }
+    %W see insert
+    break
+}
+bind $LogView <Shift-Right> {
+    set oldPos [%W index insert]
+    %W mark set insert "insert + 1 char"
+    if {[%W tag ranges sel] eq ""} {
+        %W tag add sel $oldPos insert
+    } else {
+        set selStart [lindex [%W tag ranges sel] 0]
+        set selEnd [lindex [%W tag ranges sel] 1]
+        if {[%W compare insert > $selEnd]} {
+            %W tag remove sel 1.0 end
+            %W tag add sel $selStart insert
+        } else {
+            %W tag remove sel 1.0 end
+            %W tag add sel insert $selEnd
+        }
+    }
+    %W see insert
+    break
+}
+
+# Ctrl+A - Select all
+bind $LogView <Control-a> {
+    %W tag remove sel 1.0 end
+    %W tag add sel 1.0 end
+    break
+}
+bind $LogView <Control-A> {
+    %W tag remove sel 1.0 end
+    %W tag add sel 1.0 end
+    break
+}
+
+# Focus events - highlight current line when focused
+bind $LogView <FocusIn> {
+    highlightCurrentLine
+}
+
+# Key press events - update current line highlight
+bind $LogView <KeyRelease> {
+    highlightCurrentLine
+}
 
 # Pack widgets
 pack $r.s1 -side right -anchor e -fill y
@@ -606,6 +841,13 @@ pack $r.s0 -anchor s -fill x
 global logview linenumview
 set logview $r.l
 set linenumview $r.linenum
+
+# Initialize cursor position and highlight
+$logview mark set insert 1.0
+after 100 {
+    focus $logview
+    highlightCurrentLine
+}
 
 #------------------------------------------------------------------------------
 # Line Number Synchronization Procedures
@@ -758,7 +1000,8 @@ foreach colorTag [array names TextColorTags] {
 }
 
 # Configure current line highlighting tag (VSCode-style)
-$logview tag configure currentLine -background "#3a3a3a"
+# Using a more visible color for current line (like VSCode)
+$logview tag configure currentLine -background "#2a4661"
 
 # Configure search-related tags with higher priority
 $logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
@@ -789,10 +1032,13 @@ proc highlightCurrentLine {} {
     set cursorPos [$logview index insert]
     set lineNum [lindex [split $cursorPos "."] 0]
     
-    # Highlight the entire current line
+    # Highlight the entire current line (including the newline)
     set lineStart "$lineNum.0"
-    set lineEnd "$lineNum.end"
+    set lineEnd "$lineNum.end + 1 char"
     $logview tag add currentLine $lineStart $lineEnd
+    
+    # Make sure cursor is visible
+    $logview see insert
 }
 
 # Bind events to update current line highlight
@@ -1275,11 +1521,28 @@ proc findNext {} {
         return
     }
     
-    # Move to next result
-    incr currentSearchIndex
-    if {$currentSearchIndex >= [llength $searchResults]} {
-        set currentSearchIndex 0
+    # Get current cursor position (line number)
+    set cursorPos [$logview index insert]
+    set currentLine [lindex [split $cursorPos "."] 0]
+    
+    # Find the nearest match after current position (VS Code style)
+    set found 0
+    set nextIndex -1
+    for {set i 0} {$i < [llength $searchResults]} {incr i} {
+        set matchLine [lindex $searchResults $i]
+        if {$matchLine > $currentLine} {
+            set nextIndex $i
+            set found 1
+            break
+        }
     }
+    
+    # If no match found after current position, wrap to beginning
+    if {!$found} {
+        set nextIndex 0
+    }
+    
+    set currentSearchIndex $nextIndex
     
     # Jump to line
     set targetLine [lindex $searchResults $currentSearchIndex]
@@ -1307,20 +1570,6 @@ proc findPrevious {} {
         set searchResults {}
         set currentSearchIndex 0
         set lastSearchText $searchText
-        performSearch
-        if {[llength $searchResults] == 0} {
-            tk_messageBox -title "Search" -message "No matches found" -type ok -icon info
-            return
-        }
-        # Start from last result when going backwards
-        set currentSearchIndex [expr {[llength $searchResults] - 1}]
-        set targetLine [lindex $searchResults $currentSearchIndex]
-        jumpToLine $targetLine
-        updateSearchStatus
-        if {[winfo exists .search]} {
-            focus .search.frame.top.entry
-        }
-        return
     }
     
     # If no results cached, search all
@@ -1333,11 +1582,28 @@ proc findPrevious {} {
         return
     }
     
-    # Move to previous result
-    incr currentSearchIndex -1
-    if {$currentSearchIndex < 0} {
-        set currentSearchIndex [expr {[llength $searchResults] - 1}]
+    # Get current cursor position (line number)
+    set cursorPos [$logview index insert]
+    set currentLine [lindex [split $cursorPos "."] 0]
+    
+    # Find the nearest match before current position (VS Code style)
+    set found 0
+    set prevIndex -1
+    for {set i [expr {[llength $searchResults] - 1}]} {$i >= 0} {incr i -1} {
+        set matchLine [lindex $searchResults $i]
+        if {$matchLine < $currentLine} {
+            set prevIndex $i
+            set found 1
+            break
+        }
     }
+    
+    # If no match found before current position, wrap to end
+    if {!$found} {
+        set prevIndex [expr {[llength $searchResults] - 1}]
+    }
+    
+    set currentSearchIndex $prevIndex
     
     # Jump to line
     set targetLine [lindex $searchResults $currentSearchIndex]

@@ -102,11 +102,28 @@ proc findNext {} {
         return
     }
     
-    # Move to next result
-    incr currentSearchIndex
-    if {$currentSearchIndex >= [llength $searchResults]} {
-        set currentSearchIndex 0
+    # Get current cursor position (line number)
+    set cursorPos [$logview index insert]
+    set currentLine [lindex [split $cursorPos "."] 0]
+    
+    # Find the nearest match after current position (VS Code style)
+    set found 0
+    set nextIndex -1
+    for {set i 0} {$i < [llength $searchResults]} {incr i} {
+        set matchLine [lindex $searchResults $i]
+        if {$matchLine > $currentLine} {
+            set nextIndex $i
+            set found 1
+            break
+        }
     }
+    
+    # If no match found after current position, wrap to beginning
+    if {!$found} {
+        set nextIndex 0
+    }
+    
+    set currentSearchIndex $nextIndex
     
     # Jump to line with enhanced highlighting
     set targetLine [lindex $searchResults $currentSearchIndex]
@@ -134,11 +151,28 @@ proc findPrevious {} {
         return
     }
     
-    # Move to previous result
-    incr currentSearchIndex -1
-    if {$currentSearchIndex < 0} {
-        set currentSearchIndex [expr {[llength $searchResults] - 1}]
+    # Get current cursor position (line number)
+    set cursorPos [$logview index insert]
+    set currentLine [lindex [split $cursorPos "."] 0]
+    
+    # Find the nearest match before current position (VS Code style)
+    set found 0
+    set prevIndex -1
+    for {set i [expr {[llength $searchResults] - 1}]} {$i >= 0} {incr i -1} {
+        set matchLine [lindex $searchResults $i]
+        if {$matchLine < $currentLine} {
+            set prevIndex $i
+            set found 1
+            break
+        }
     }
+    
+    # If no match found before current position, wrap to end
+    if {!$found} {
+        set prevIndex [expr {[llength $searchResults] - 1}]
+    }
+    
+    set currentSearchIndex $prevIndex
     
     # Jump to line with enhanced highlighting
     set targetLine [lindex $searchResults $currentSearchIndex]
