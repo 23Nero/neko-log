@@ -142,11 +142,13 @@ namespace eval ::LogCatch::Performance {
         # Remove timestamp if needed
         set processedLine $line
         if {!$ShowTimestamps} {
-            # Optimized regex patterns for common timestamp formats
-            if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+(.*)} $line match content]} {
-                set processedLine $content
-            } elseif {[regexp {^[0-9-]+\s+[0-9:]+\s+(.*)} $line match content]} {
-                set processedLine $content
+            # Remove Android log timestamp (MM-DD HH:MM:SS.mmm format)
+            if {[regexp {^([0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3})\s+(.*)} $processedLine match timestamp rest]} {
+                set processedLine $rest
+            } elseif {[regexp {^([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})\s+(.*)} $processedLine match timestamp rest]} {
+                set processedLine $rest
+            } elseif {[regexp {^([0-9]{2}/[0-9]{2}/[0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2})\s+(.*)} $processedLine match timestamp rest]} {
+                set processedLine $rest
             }
         }
         
