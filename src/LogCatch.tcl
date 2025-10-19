@@ -273,10 +273,8 @@ proc removeTimestampsFast {line} {
         }
     }
     
-    # Apply column formatting if any columns are hidden
-    if {!$ShowModule || !$ShowUID || !$ShowPID || !$ShowTID} {
-        set processedLine [formatLogColumns $processedLine]
-    }
+    # Always format columns for consistent alignment
+    set processedLine [formatLogColumns $processedLine]
     
     return $processedLine
 }
