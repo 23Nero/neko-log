@@ -756,10 +756,8 @@ proc removeTimestamps {logLine} {
             set processedLine $rest
         }
     }
-
-
     
-    # Always format columns for consistent alignment
+    # Format columns based on display settings
     return [formatLogColumns $processedLine]
 }
 
@@ -785,38 +783,64 @@ proc formatLogColumns {logLine} {
     
     # Format 4: PID TID Level Tag: Message (no UID)
     if {[regexp {^([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid level tag message]} {
-        return [formatLogColumnsFast "" "" $pid $tid $level $tag $message]
+        set result ""
+        
+        # Add PID if enabled
+        if {$ShowPID} {
+            append result [format "%-8s" $pid]
+        }
+        
+        # Add TID if enabled
+        if {$ShowTID} {
+            if {$ShowPID} {append result " "}
+            append result [format "%-8s" $tid]
+        }
+        
+        # Add level and tag
+        if {$ShowPID || $ShowTID} {append result " "}
+        append result [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
+        
+        return $result
     }
     
     # Format 5: Just Level Tag: Message (simple format)
     if {[regexp {^([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
-        return [formatLogColumnsFast "" "" "" "" $level $tag $message]
+        set formattedLevel [format "%-3s" $level]
+        set formattedTag [format "%-20s" $tag]
+        
+        return "$formattedLevel $formattedTag: $message"
     }
     
     # Format 6: Handle lines that don't match standard patterns
     # Try to extract level and tag from any line
     if {[regexp {([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
-        return [formatLogColumnsFast "" "" "" "" $level $tag $message]
+        # Trim extra spaces from tag name
+        set tag [string trim $tag]
+        set formattedLevel [format "%-3s" $level]
+        set formattedTag [format "%-20s" $tag]
+        
+        return "$formattedLevel $formattedTag: $message"
     }
     
     # Format 7: Handle lines with module but no PID/TID (like "radio D Component: Message")
     if {[regexp {^([a-zA-Z]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module level component message]} {
+        # Trim extra spaces from component name
         set component [string trim $component]
         set result ""
         
         # Add module if enabled
         if {$ShowModule} {
-            append result [format "%-6s " $module]
+            append result [format "%-12s" $module]
         }
         
         # Add level and component
-        append result [format "%-1s " $level] [format "%-16s" $component] ": $message"
+        append result " " [format "%-3s" $level] " " [format "%-20s" $component] ": $message"
         
         return $result
     }
     
-    # Format 7: Handle any other line (fallback) - treat as message only
-    return [formatLogColumnsFast "" "" "" "" "" "" $logLine]
+    # If no standard format found, return original line
+    return $logLine
 }
 
 # Fast column formatting
@@ -824,32 +848,40 @@ proc formatLogColumnsFast {module uid pid tid level tag message} {
     global ShowModule ShowUID ShowPID ShowTID
     
     set result ""
+    set needSpace 0
     
-    # Trim whitespace from tag
-    set tag [string trim $tag]
+    # Add module if enabled
+    if {$ShowModule && $module ne ""} {
+        append result [format "%-12s" $module]
+        set needSpace 1
+    }
     
-    # Always format all columns with fixed widths for perfect alignment
-
-    # Module: 8 chars (left-aligned)
-    append result [format "%-8s " $module]
+    # Add UID if enabled
+    if {$ShowUID && $uid ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-8s" $uid]
+        set needSpace 1
+    }
     
-    # UID: 8 chars (right-aligned)
-    append result [format "%8s " $uid]
+    # Add PID if enabled
+    if {$ShowPID && $pid ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-8s" $pid]
+        set needSpace 1
+    }
     
-    # PID: 8 chars (right-aligned)
-    append result [format "%8s " $pid]
+    # Add TID if enabled
+    if {$ShowTID && $tid ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-8s" $tid]
+        set needSpace 1
+    }
     
-    # TID: 8 chars (right-aligned)
-    append result [format "%8s " $tid]
-    
-    # Level: 2 chars (left-aligned)
-    append result [format "%-2s " $level]
-    
-    # Tag: 20 chars (left-aligned)
-    append result [format "%-20s " $tag]
-    
-    # Message
-    append result ": $message"
+    # Add level and tag - always show these
+    if {$level ne ""} {
+        if {$needSpace} {append result " "}
+        append result [format "%-3s" $level] " " [format "%-20s" $tag] ": $message"
+    }
     
     return $result
 }
@@ -1361,115 +1393,6 @@ proc recalculateSearchResults {} {
     updateSearchStatus
 }
 
-#==============================================================================
-# Font Zoom (VS Code style Ctrl+ / Ctrl-)
-#==============================================================================
-
-# Global variables for font zoom
-set logFontSize 10
-set logFontFamily "TkFixedFont"
-set minFontSize 6
-set maxFontSize 32
-
-# Initialize log view font
-proc initLogFont {} {
-    global logview logFontSize logFontFamily
-    
-    # Set initial font
-    $logview configure -font [list $logFontFamily $logFontSize]
-}
-
-# Zoom in (increase font size)
-proc zoomIn {} {
-    global logview logFontSize logFontFamily maxFontSize showLineNumbers
-    
-    if {$logFontSize < $maxFontSize} {
-        incr logFontSize 1
-        $logview configure -font [list $logFontFamily $logFontSize]
-        
-        # Update line numbers widget font if visible
-        if {$showLineNumbers} {
-            set parent [winfo parent $logview]
-            if {[winfo exists $parent.linenums]} {
-                $parent.linenums configure -font [list $logFontFamily $logFontSize]
-            }
-        }
-        
-        updateZoomStatus
-    }
-}
-
-# Zoom out (decrease font size)
-proc zoomOut {} {
-    global logview logFontSize logFontFamily minFontSize showLineNumbers
-    
-    if {$logFontSize > $minFontSize} {
-        incr logFontSize -1
-        $logview configure -font [list $logFontFamily $logFontSize]
-        
-        # Update line numbers widget font if visible
-        if {$showLineNumbers} {
-            set parent [winfo parent $logview]
-            if {[winfo exists $parent.linenums]} {
-                $parent.linenums configure -font [list $logFontFamily $logFontSize]
-            }
-        }
-        
-        updateZoomStatus
-    }
-}
-
-# Reset zoom to default
-proc zoomReset {} {
-    global logview logFontSize logFontFamily showLineNumbers
-    
-    set logFontSize 10
-    $logview configure -font [list $logFontFamily $logFontSize]
-    
-    # Update line numbers widget font if visible
-    if {$showLineNumbers} {
-        set parent [winfo parent $logview]
-        if {[winfo exists $parent.linenums]} {
-            $parent.linenums configure -font [list $logFontFamily $logFontSize]
-        }
-    }
-    
-    updateZoomStatus
-}
-
-# Update zoom status (optional: show in status bar)
-proc updateZoomStatus {} {
-    global logFontSize
-    puts "Font size: $logFontSize"
-}
-
-# Initialize font when logview is ready
-after idle {
-    initLogFont
-}
-
-# Bind keyboard shortcuts (VS Code style)
-# Zoom in: Ctrl++ or Ctrl+= (same key as +)
-bind . <Control-plus> "zoomIn"
-bind . <Control-equal> "zoomIn"
-bind . <Control-KP_Add> "zoomIn"
-
-# Zoom out: Ctrl+-
-bind . <Control-minus> "zoomOut"
-bind . <Control-KP_Subtract> "zoomOut"
-
-# Zoom reset: Ctrl+0
-bind . <Control-0> "zoomReset"
-bind . <Control-KP_0> "zoomReset"
-
-# Also bind for logview widget specifically
-bind $logview <Control-plus> "zoomIn; break"
-bind $logview <Control-equal> "zoomIn; break"
-bind $logview <Control-KP_Add> "zoomIn; break"
-bind $logview <Control-minus> "zoomOut; break"
-bind $logview <Control-KP_Subtract> "zoomOut; break"
-bind $logview <Control-0> "zoomReset; break"
-bind $logview <Control-KP_0> "zoomReset; break"
 
 
 #==============================================================================
