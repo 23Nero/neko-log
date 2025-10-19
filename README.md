@@ -52,28 +52,48 @@ Install from : [here](https://git-for-windows.github.io/)
 Or active tcl may work().
 
 ## Usage
-To launch app
 
-Linux/Mac user
-- `git clone https://github.com/pikey8706/LogCatch.git`
-- open LogCatch folder.
-- Just W-click [launchers/runOnShell].
-<pre>
-#on terminal.
-$ ./launchers/runOnShell
-#or
-$ wish src/main.tcl --dir src
-</pre>
+### Quick Start
 
-Windows user
-Assuming you have done installed msys-git.
-- git clone https://github.com/pikey8706/LogCatch.git
-or
-- Download zip file: https://github.com/pikey8706/LogCatch/archive/master.zip
-- unzip LogCatch-master.zip
-- open LogCatch-master folder.
-- Just W-click [launchers/LogCatch_winLauncher.vbs]. This automatically resolve path for wish/bash/awk in msys-git windows enviroment.
-- Please create shortcut lancher by yourself.
+1. Clone or download this repository:
+```bash
+git clone https://github.com/pikey8706/LogCatch.git
+cd LogCatch
+```
+
+2. Launch the application based on your platform:
+
+#### Linux
+```bash
+./launchers/linux/neko_control.sh
+```
+Or run in background:
+```bash
+./launchers/linux/neko_control.sh -bg
+```
+
+#### macOS
+```bash
+./launchers/mac/neko_control.sh
+```
+Or run in background:
+```bash
+./launchers/mac/neko_control.sh -bg
+```
+
+#### Windows
+Double-click: `launchers\windows\neko_control.vbs`
+
+The launcher will automatically:
+- Detect and verify Tk/Wish installation
+- Find the best available version
+- Launch LogCatch with proper configuration
+
+### Alternative Launch Method
+You can also run directly with wish:
+```bash
+wish src/main.tcl --dir src
+```
 
 To see log from devices after app launched, do below please.
 - you should select android-sdk-directory or adb including directory from popup window.
