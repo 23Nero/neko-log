@@ -17,22 +17,22 @@ puts "LogCatch starting..."
 puts "Run directory: $runDir"
 
 # Source core modules first
-source $runDir/core/constants.tcl
-source $runDir/core/state.tcl
-source $runDir/core/config.tcl
-source $runDir/core/app.tcl
+source $runDir/src/core/constants.tcl
+source $runDir/src/core/state.tcl
+source $runDir/src/core/config.tcl
+source $runDir/src/core/app.tcl
 
 # Initialize application
 ::LogCatch::init $runDir
 
 # Source utilities
-source $runDir/utils/path_import.tcl
+source $runDir/src/utils/path_import.tcl
 
 # Source encoding module  
-source $runDir/core/encoding/definitions.tcl
+source $runDir/src/core/encoding/definitions.tcl
 
 # Source log type detector
-source $runDir/core/log/types/detector.tcl
+source $runDir/src/core/log/types/detector.tcl
 
 # ===================================================================
 # TEMPORARY: Map namespace values to globals for backward compatibility
@@ -148,11 +148,11 @@ array set HighlightWord {}
 
 # Load UI
 puts "Loading UI..."
-source $runDir/ui/main_window.tcl
+source $runDir/src/ui/main_window.tcl
 
 # Load remaining procedures from LogCatch.tcl (everything after line 134)
 puts "Loading core procedures..."
-source $runDir/LogCatch.tcl
+source $runDir/src/LogCatch.tcl
 
 puts "LogCatch loaded successfully!"
 

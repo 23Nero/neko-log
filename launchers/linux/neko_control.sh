@@ -87,9 +87,9 @@ echo ""
 
 # Launch application
 if [ $RUN_IN_BG -eq 1 ]; then
-    "$WISH_PATH" "$SRC_DIR/main.tcl" --dir "$SRC_DIR" &
+    "$WISH_PATH" "$SRC_DIR/main.tcl" --dir "$PROJECT_ROOT" &
     echo "LogCatch started in background (PID: $!)"
 else
-    "$WISH_PATH" "$SRC_DIR/main.tcl" --dir "$SRC_DIR"
+    "$WISH_PATH" "$SRC_DIR/main.tcl" --dir "$PROJECT_ROOT"
 fi
 

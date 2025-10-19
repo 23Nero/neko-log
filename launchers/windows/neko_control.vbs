@@ -81,7 +81,7 @@ If Not objFSO.FileExists(mainTcl) Then
 End If
 
 ' Launch LogCatch silently (window will appear from wish)
-cmd = """" & wishPath & """ """ & mainTcl & """ --dir """ & srcDir & """"
+cmd = """" & wishPath & """ """ & mainTcl & """ --dir """ & projectRoot & """"
 
 ' Run in background (vbHide = 0 means show the Tk window, hide the console)
 objShell.Run cmd, 0, False
