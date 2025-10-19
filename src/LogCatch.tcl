@@ -629,7 +629,7 @@ proc encodingMenu {{state "normal"}} {
             $m add radiobutton -label "Default: $defaultCode" -value $defaultCode -variable Encoding -command "changeEncoding ; openSource"
             $m add separator
         }
-        source $runDir/core/encoding/definitions.tcl
+        source $runDir/src/core/encoding/definitions.tcl
         set group [lsort [array names Codes]]
         foreach one $group {
             set gmenu $m.[string tolower $one]

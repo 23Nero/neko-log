@@ -31,8 +31,8 @@ set configDir "config"
 set configFile "text_color_tags.list"
 set separator "/"
 
-# Calculate config path relative to runDir (which should be src/)
-set configPath "${runDir}${separator}..${separator}${configDir}${separator}${configFile}"
+# Calculate config path relative to runDir (which is now the project root)
+set configPath "${runDir}${separator}${configDir}${separator}${configFile}"
 
 load_text_color_tags $configPath
 

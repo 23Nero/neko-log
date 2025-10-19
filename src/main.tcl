@@ -148,11 +148,11 @@ array set HighlightWord {}
 
 # Load UI
 puts "Loading UI..."
-source $runDir/ui/main_window.tcl
+source $runDir/src/ui/main_window.tcl
 
 # Load remaining procedures from LogCatch.tcl (everything after line 134)
 puts "Loading core procedures..."
-source $runDir/LogCatch.tcl
+source $runDir/src/LogCatch.tcl
 
 puts "LogCatch loaded successfully!"
 

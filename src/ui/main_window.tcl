@@ -104,7 +104,7 @@ wm title . $AppName
 wm protocol . WM_DELETE_WINDOW safeQuit
 
 # Set application icon
-image create photo app_icon -file $runDir/icon_logcatch.gif
+image create photo app_icon -file $runDir/src/icon_logcatch.gif
 wm iconphoto . app_icon
 
 #------------------------------------------------------------------------------
@@ -401,7 +401,7 @@ frame .p -bg $dark_bg
 pack .p -side top -expand yes -fill both -ipadx 5 -ipady 5
 
 # Source log type detector
-source $runDir/core/log/types/detector.tcl
+source $runDir/src/core/log/types/detector.tcl
 
 # Search panel (VS Code style - right side)
 set searchPanel [frame .p.search_panel -bg $dark_bg -width 300]
@@ -521,7 +521,7 @@ set LogLevelTags [list colorBlk colorBlu colorGre colorOrg colorRed colorBlk col
 set TextViewColorTag "colorTextView"
 
 # Load text color definitions
-source $runDir/utils/text_colors.tcl
+source $runDir/src/utils/text_colors.tcl
 
 # Create highlight entry fields for each color tag
 set colorIndex 1
@@ -1824,14 +1824,14 @@ frame $searchPanel.controls -bg $dark_bg
 pack $searchPanel.controls -side top -fill x -padx 5 -pady 5
 
 # Previous/Next buttons
-button $searchPanel.controls.prev -text "▲" -command "searchPanelFindPrevious" \
+button $searchPanel.controls.prev -text "Prev" -command "searchPanelFindPrevious" \
     -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -width 3 -font "TkDefaultFont 10 bold"
+    -relief flat -bd 0 -width 6 -font "TkDefaultFont 10 bold"
 pack $searchPanel.controls.prev -side left -padx 2
 
-button $searchPanel.controls.next -text "▼" -command "searchPanelFindNext" \
+button $searchPanel.controls.next -text "Next" -command "searchPanelFindNext" \
     -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -width 3 -font "TkDefaultFont 10 bold"
+    -relief flat -bd 0 -width 6 -font "TkDefaultFont 10 bold"
 pack $searchPanel.controls.next -side left -padx 2
 
 # Clear button
@@ -1901,19 +1901,20 @@ label $searchPanel.results.status -text "No search performed" -bg $dark_bg -fg $
     -font "TkDefaultFont 8"
 pack $searchPanel.results.status -side bottom -pady 2
 
-# Initially show list view (searchCurrentTab is initialized above)
+# Initially show minimap view (searchCurrentTab is initialized above)
+# The initial view will be set when the search panel is first opened
 
 # Bind events for search panel
 bind $searchPanel.input_frame.entry <Return> "searchPanelFindNext"
-bind $searchPanel.input_frame.entry <KeyRelease> "searchPanelUpdate"
-bind $searchPanel.input_frame.entry <KeyPress> "searchPanelUpdate"
 bind $searchPanel.input_frame.entry <Up> "searchPanelFindPrevious"
 bind $searchPanel.input_frame.entry <Down> "searchPanelFindNext"
+bind $searchPanel.input_frame.entry <Left> "searchPanelFindPrevious"
+bind $searchPanel.input_frame.entry <Right> "searchPanelFindNext"
 bind $searchPanel.input_frame.entry <Escape> "toggleSearchPanel"
 bind $searchPanel.results.list_view.list <Double-1> "searchPanelJumpToResult"
 bind $searchPanel.results.list_view.list <Return> "searchPanelJumpToResult"
-bind $searchPanel.results.minimap_view.canvas <Button-1> "minimapClick"
-bind $searchPanel.results.minimap_view.canvas <B1-Motion> "minimapClick"
+bind $searchPanel.results.minimap_view.canvas <Button-1> "minimapClick %x %y"
+bind $searchPanel.results.minimap_view.canvas <B1-Motion> "minimapClick %x %y"
 bind $searchPanel.results.minimap_view.canvas <KeyPress-Up> "minimapNavigateUp"
 bind $searchPanel.results.minimap_view.canvas <KeyPress-Down> "minimapNavigateDown"
 
@@ -1923,11 +1924,11 @@ set searchPanelCaseSensitive 0
 set searchPanelWholeWord 0
 set searchPanelResults {}
 set searchPanelCurrentIndex -1
-set searchCurrentTab "list"
+set searchCurrentTab "minimap"
 
 # Toggle search panel visibility
 proc toggleSearchPanel {} {
-    global searchPanelVisible searchPanel
+    global searchPanelVisible searchPanel searchCurrentTab
     if {$searchPanelVisible} {
         pack forget $searchPanel
         set searchPanelVisible 0
@@ -1935,6 +1936,11 @@ proc toggleSearchPanel {} {
         pack $searchPanel -side right -fill y -before .p.rf -padx 5 -pady 5
         set searchPanelVisible 1
         focus .p.search_panel.input_frame.entry
+        
+        # Show minimap by default when panel is first opened
+        if {$searchCurrentTab eq "minimap"} {
+            showSearchTab "minimap"
+        }
     }
 }
 
@@ -2174,12 +2180,17 @@ proc searchPanelJumpToResult {} {
 
 # Update search panel status
 proc searchPanelUpdateStatus {} {
-    global searchPanelResults searchPanelCurrentIndex
+    global searchPanelResults searchPanelCurrentIndex logview
     
     if {[llength $searchPanelResults] > 0} {
         set current [expr {$searchPanelCurrentIndex + 1}]
         set total [llength $searchPanelResults]
-        .p.search_panel.results.status configure -text "$current of $total matches"
+        
+        # Get current line number
+        set currentLineNum [lindex $searchPanelResults $searchPanelCurrentIndex]
+        set totalLines [expr {int([$logview index end-1c])}]
+        
+        .p.search_panel.results.status configure -text "$current of $total matches (Line $currentLineNum/$totalLines)"
     } else {
         .p.search_panel.results.status configure -text "No matches found"
     }
@@ -2366,14 +2377,14 @@ proc minimapScroll {args} {
 }
 
 # Handle mini-map click
-proc minimapClick {} {
+proc minimapClick {x y} {
     global logview
     
     set canvas .p.search_panel.results.minimap_view.canvas
     set scrollbar .p.search_panel.results.minimap_view.scroll
     
-    # Get click position
-    set clickY [lindex [$canvas canvasx [lindex [$canvas canvasxy [%X %Y]] 1]] 1]
+    # Get click position - convert screen coordinates to canvas coordinates
+    set clickY [$canvas canvasy $y]
     set canvasHeight [$canvas cget -height]
     
     # Get total scroll region
@@ -2385,7 +2396,11 @@ proc minimapClick {} {
         set targetFraction [expr {$clickY / $totalHeight}]
         
         # Jump to that position in main log view
-        $logview see [expr {int($targetFraction * [$logview index end-1c])}]
+        set totalLines [expr {int([$logview index end-1c])}]
+        set targetLine [expr {int($targetFraction * $totalLines)}]
+        if {$targetLine < 1} { set targetLine 1 }
+        if {$targetLine > $totalLines} { set targetLine $totalLines }
+        $logview see $targetLine.0
         
         # Update mini-map
         updateMiniMapScrollbar

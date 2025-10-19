@@ -124,7 +124,7 @@ proc checkLogType {filename} {
 
 proc reloadProc {} {
     global LogType runDir
-    set typesDir "$runDir/core/log/types"
+    set typesDir "$runDir/src/core/log/types"
     if {"$LogType" == "none"} {
         source $typesDir/none.tcl
     } elseif {"$LogType" == "time"} {

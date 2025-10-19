@@ -1,6 +1,6 @@
 global runDir PLATFORM
 
-set PATH_LIST "$runDir/path.list"
+set PATH_LIST "$runDir/src/path.list"
 # set PATH_LIST "$env(HOME)/.logcatch/path.list"
 
 set PATH_SEPARATOR ":"
