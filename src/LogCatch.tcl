@@ -1855,6 +1855,10 @@ proc updateSourceList {} {
 }
 
 proc refreshGeometry {win} {
+    # Check if window still exists
+    if {![winfo exists $win]} {
+        return
+    }
     set cur_geometry [wm geometry $win]
     set geo_list [split $cur_geometry "x+"]
     set w [lindex $geo_list 0]

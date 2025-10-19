@@ -492,6 +492,14 @@ foreach colorTag [lsort [array names TextColorTags]] {
 set LogView $r.l
 puts "TextView Options: $TextViewColorOptions"
 
+# Scrollbars (create first)
+scrollbar $r.s0 -orient horizontal -command "$r.l xview" \
+    -bg $dark_frame_bg -troughcolor $dark_bg \
+    -activebackground $dark_button_bg -relief flat -bd 0
+scrollbar $r.s1 -orient vertical -command "$r.l yview" \
+    -bg $dark_frame_bg -troughcolor $dark_bg \
+    -activebackground $dark_button_bg -relief flat -bd 0
+
 # Main log content text widget
 eval text $r.l $TextViewColorOptions \
     -xscrollcommand \"$r.s0 set\" \
@@ -499,14 +507,6 @@ eval text $r.l $TextViewColorOptions \
     -wrap $WrapMode -bg $dark_entry_bg -fg $dark_entry_fg \
     -insertbackground $dark_fg -selectbackground $dark_button_bg \
     -selectforeground $dark_button_fg
-
-# Scrollbars
-scrollbar $r.s0 -orient horizontal -command "$r.l xview" \
-    -bg $dark_frame_bg -troughcolor $dark_bg \
-    -activebackground $dark_button_bg -relief flat -bd 0
-scrollbar $r.s1 -command "$r.l yview" \
-    -bg $dark_frame_bg -troughcolor $dark_bg \
-    -activebackground $dark_button_bg -relief flat -bd 0
 
 # Bind events
 bind $LogView <1> "focus $LogView"
