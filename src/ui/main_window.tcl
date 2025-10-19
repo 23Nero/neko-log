@@ -205,7 +205,8 @@ menu .mbar.v -tearoff 0 -bg $dark_frame_bg -fg $dark_fg \
 .mbar.v add command -label "Reset Zoom" -command "resetFontSize LogViewFontName LogViewFontSize \$DefaultFontSize" \
     -accelerator "Ctrl+0"
 .mbar.v add separator
-.mbar.v add command -label "Search" -command "openSearchDialog" -accelerator "Ctrl+F"
+.mbar.v add command -label "Search Panel" -command "toggleSearchPanel" -accelerator "Ctrl+Shift+F"
+.mbar.v add command -label "Search Dialog" -command "openSearchDialog" -accelerator "Ctrl+F"
 
 #------------------------------------------------------------------------------
 # Top Toolbar
@@ -401,6 +402,11 @@ pack .p -side top -expand yes -fill both -ipadx 5 -ipady 5
 
 # Source log type detector
 source $runDir/core/log/types/detector.tcl
+
+# Search panel (VS Code style - right side)
+set searchPanel [frame .p.search_panel -bg $dark_bg -width 300]
+# Initially hidden
+pack forget $searchPanel
 
 # Right pane (main log viewer area)
 set r [frame .p.rf -bg $dark_bg]
@@ -889,6 +895,11 @@ proc syncScrollbar {first last} {
     
     # Sync line number view
     $linenumview yview moveto [lindex [$logview yview] 0]
+    
+    # Update mini-map if visible
+    if {[info exists searchCurrentTab] && $searchCurrentTab eq "minimap"} {
+        updateMiniMapScrollbar
+    }
 }
 
 # Global variables for line number optimization
@@ -1751,9 +1762,682 @@ proc updateSearchStatus {} {
     }
 }
 
-# Bind Ctrl+F to open search
+# Bind keyboard shortcuts for search
 bind . <Control-f> "openSearchDialog"
 bind . <Control-F> "openSearchDialog"
+bind . <Control-Shift-f> "toggleSearchPanel"
+bind . <Control-Shift-F> "toggleSearchPanel"
+
+#------------------------------------------------------------------------------
+# VS Code Style Search Panel (Right Side)
+#------------------------------------------------------------------------------
+
+# Global variable for search panel state
+set searchPanelVisible 0
+
+# Create search panel header
+frame $searchPanel.header -bg $dark_frame_bg -height 30
+pack $searchPanel.header -side top -fill x
+
+# Search panel title
+label $searchPanel.header.title -text "SEARCH" -bg $dark_frame_bg -fg $dark_fg \
+    -font "TkDefaultFont 9 bold"
+pack $searchPanel.header.title -side left -padx 5 -pady 5
+
+# Close button for search panel
+button $searchPanel.header.close -text "×" -command "toggleSearchPanel" \
+    -bg $dark_frame_bg -fg $dark_fg -activebackground $dark_button_bg \
+    -relief flat -bd 0 -width 3 -font "TkDefaultFont 12 bold"
+pack $searchPanel.header.close -side right -padx 5 -pady 2
+
+# Search input frame
+frame $searchPanel.input_frame -bg $dark_bg
+pack $searchPanel.input_frame -side top -fill x -padx 5 -pady 5
+
+# Search entry
+label $searchPanel.input_frame.label -text "Search:" -bg $dark_bg -fg $dark_fg
+pack $searchPanel.input_frame.label -side left
+
+entry $searchPanel.input_frame.entry -textvariable searchPanelText \
+    -bg $dark_entry_bg -fg $dark_entry_fg -insertbackground $dark_fg \
+    -relief flat -bd 1 -width 25
+pack $searchPanel.input_frame.entry -side left -padx 5 -fill x -expand yes
+
+# Search options frame
+frame $searchPanel.options -bg $dark_bg
+pack $searchPanel.options -side top -fill x -padx 5 -pady 2
+
+# Case sensitive checkbox
+checkbutton $searchPanel.options.case -text "Match case" \
+    -variable searchPanelCaseSensitive -bg $dark_bg -fg $dark_fg \
+    -selectcolor $dark_button_bg -activebackground $dark_bg
+pack $searchPanel.options.case -side left
+
+# Whole word checkbox  
+checkbutton $searchPanel.options.whole -text "Whole word" \
+    -variable searchPanelWholeWord -bg $dark_bg -fg $dark_fg \
+    -selectcolor $dark_button_bg -activebackground $dark_bg
+pack $searchPanel.options.whole -side left
+
+# Search controls frame
+frame $searchPanel.controls -bg $dark_bg
+pack $searchPanel.controls -side top -fill x -padx 5 -pady 5
+
+# Previous/Next buttons
+button $searchPanel.controls.prev -text "▲" -command "searchPanelFindPrevious" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -width 3 -font "TkDefaultFont 10 bold"
+pack $searchPanel.controls.prev -side left -padx 2
+
+button $searchPanel.controls.next -text "▼" -command "searchPanelFindNext" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -width 3 -font "TkDefaultFont 10 bold"
+pack $searchPanel.controls.next -side left -padx 2
+
+# Clear button
+button $searchPanel.controls.clear -text "Clear" -command "searchPanelClear" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -padx 8 -pady 2
+pack $searchPanel.controls.clear -side left -padx 5
+
+# Search results frame with tabs
+frame $searchPanel.results -bg $dark_bg
+pack $searchPanel.results -side top -fill both -expand yes -padx 5 -pady 5
+
+# Tab frame for different views
+frame $searchPanel.results.tabs -bg $dark_bg
+pack $searchPanel.results.tabs -side top -fill x -pady 2
+
+# Tab buttons
+button $searchPanel.results.tabs.list -text "List" -command "showSearchTab list" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -padx 8 -pady 2 -font "TkDefaultFont 8"
+button $searchPanel.results.tabs.minimap -text "Mini-Map" -command "showSearchTab minimap" \
+    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
+    -relief flat -bd 0 -padx 8 -pady 2 -font "TkDefaultFont 8"
+
+pack $searchPanel.results.tabs.list -side left -padx 2
+pack $searchPanel.results.tabs.minimap -side left -padx 2
+
+# List view frame
+frame $searchPanel.results.list_view -bg $dark_bg
+pack $searchPanel.results.list_view -side top -fill both -expand yes
+
+# Results listbox with scrollbar
+frame $searchPanel.results.list_view.frame -bg $dark_bg
+pack $searchPanel.results.list_view.frame -fill both -expand yes
+
+listbox $searchPanel.results.list_view.list -bg $dark_entry_bg -fg $dark_entry_fg \
+    -selectbackground $dark_button_bg -selectforeground $dark_button_fg \
+    -relief flat -bd 1 -height 15 -font "TkDefaultFont 9"
+scrollbar $searchPanel.results.list_view.scroll -orient vertical \
+    -command "$searchPanel.results.list_view.list yview" \
+    -bg #505050 -troughcolor $dark_bg -activebackground #707070 \
+    -relief raised -bd 1 -highlightthickness 0 -width 12
+
+pack $searchPanel.results.list_view.scroll -side right -fill y
+pack $searchPanel.results.list_view.list -side left -fill both -expand yes
+
+# Mini-map view frame
+frame $searchPanel.results.minimap_view -bg $dark_bg
+pack $searchPanel.results.minimap_view -side top -fill both -expand yes
+
+# Mini-map canvas with scrollbar
+frame $searchPanel.results.minimap_view.frame -bg $dark_bg
+pack $searchPanel.results.minimap_view.frame -fill both -expand yes
+
+canvas $searchPanel.results.minimap_view.canvas -bg $dark_entry_bg -relief flat -bd 1 \
+    -highlightthickness 0 -height 200 -width 280
+scrollbar $searchPanel.results.minimap_view.scroll -orient vertical \
+    -command "minimapScroll" \
+    -bg #505050 -troughcolor $dark_bg -activebackground #707070 \
+    -relief raised -bd 1 -highlightthickness 0 -width 12
+
+pack $searchPanel.results.minimap_view.scroll -side right -fill y
+pack $searchPanel.results.minimap_view.canvas -side left -fill both -expand yes
+
+# Results status
+label $searchPanel.results.status -text "No search performed" -bg $dark_bg -fg $dark_fg \
+    -font "TkDefaultFont 8"
+pack $searchPanel.results.status -side bottom -pady 2
+
+# Initially show list view (searchCurrentTab is initialized above)
+
+# Bind events for search panel
+bind $searchPanel.input_frame.entry <Return> "searchPanelFindNext"
+bind $searchPanel.input_frame.entry <KeyRelease> "searchPanelUpdate"
+bind $searchPanel.input_frame.entry <KeyPress> "searchPanelUpdate"
+bind $searchPanel.input_frame.entry <Up> "searchPanelFindPrevious"
+bind $searchPanel.input_frame.entry <Down> "searchPanelFindNext"
+bind $searchPanel.input_frame.entry <Escape> "toggleSearchPanel"
+bind $searchPanel.results.list_view.list <Double-1> "searchPanelJumpToResult"
+bind $searchPanel.results.list_view.list <Return> "searchPanelJumpToResult"
+bind $searchPanel.results.minimap_view.canvas <Button-1> "minimapClick"
+bind $searchPanel.results.minimap_view.canvas <B1-Motion> "minimapClick"
+bind $searchPanel.results.minimap_view.canvas <KeyPress-Up> "minimapNavigateUp"
+bind $searchPanel.results.minimap_view.canvas <KeyPress-Down> "minimapNavigateDown"
+
+# Initialize search panel variables
+set searchPanelText ""
+set searchPanelCaseSensitive 0
+set searchPanelWholeWord 0
+set searchPanelResults {}
+set searchPanelCurrentIndex -1
+set searchCurrentTab "list"
+
+# Toggle search panel visibility
+proc toggleSearchPanel {} {
+    global searchPanelVisible searchPanel
+    if {$searchPanelVisible} {
+        pack forget $searchPanel
+        set searchPanelVisible 0
+    } else {
+        pack $searchPanel -side right -fill y -before .p.rf -padx 5 -pady 5
+        set searchPanelVisible 1
+        focus .p.search_panel.input_frame.entry
+    }
+}
+
+# Search panel find next
+proc searchPanelFindNext {} {
+    global searchPanelText searchPanelResults searchPanelCurrentIndex logview
+    
+    if {$searchPanelText eq ""} {
+        return
+    }
+    
+    if {[llength $searchPanelResults] == 0} {
+        searchPanelPerformSearch
+    }
+    
+    if {[llength $searchPanelResults] == 0} {
+        .p.search_panel.results.status configure -text "No matches found"
+        return
+    }
+    
+    # Get current cursor position
+    set cursorPos [$logview index insert]
+    set currentLine [lindex [split $cursorPos "."] 0]
+    
+    # Find next match
+    set found 0
+    set nextIndex -1
+    for {set i 0} {$i < [llength $searchPanelResults]} {incr i} {
+        set matchLine [lindex $searchPanelResults $i]
+        if {$matchLine > $currentLine} {
+            set nextIndex $i
+            set found 1
+            break
+        }
+    }
+    
+    # Wrap to beginning if no match found
+    if {!$found} {
+        set nextIndex 0
+    }
+    
+    set searchPanelCurrentIndex $nextIndex
+    searchPanelJumpToResult
+    searchPanelUpdateStatus
+}
+
+# Search panel find previous
+proc searchPanelFindPrevious {} {
+    global searchPanelText searchPanelResults searchPanelCurrentIndex logview
+    
+    if {$searchPanelText eq ""} {
+        return
+    }
+    
+    if {[llength $searchPanelResults] == 0} {
+        searchPanelPerformSearch
+    }
+    
+    if {[llength $searchPanelResults] == 0} {
+        .p.search_panel.results.status configure -text "No matches found"
+        return
+    }
+    
+    # Get current cursor position
+    set cursorPos [$logview index insert]
+    set currentLine [lindex [split $cursorPos "."] 0]
+    
+    # Find previous match
+    set found 0
+    set prevIndex -1
+    for {set i [expr {[llength $searchPanelResults] - 1}]} {$i >= 0} {incr i -1} {
+        set matchLine [lindex $searchPanelResults $i]
+        if {$matchLine < $currentLine} {
+            set prevIndex $i
+            set found 1
+            break
+        }
+    }
+    
+    # Wrap to end if no match found
+    if {!$found} {
+        set prevIndex [expr {[llength $searchPanelResults] - 1}]
+    }
+    
+    set searchPanelCurrentIndex $prevIndex
+    searchPanelJumpToResult
+    searchPanelUpdateStatus
+}
+
+# Perform search and update results
+proc searchPanelPerformSearch {} {
+    global searchPanelText searchPanelResults searchPanelCaseSensitive searchPanelWholeWord searchCurrentTab logview
+    
+    set searchPanelResults {}
+    .p.search_panel.results.list_view.list delete 0 end
+    
+    if {$searchPanelText eq ""} {
+        .p.search_panel.results.status configure -text "No search performed"
+        return
+    }
+    
+    # Get all text from logview
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    
+    # Prepare search pattern
+    set searchPattern $searchPanelText
+    if {!$searchPanelCaseSensitive} {
+        set searchPattern [string tolower $searchPattern]
+    }
+    
+    # Find all matches
+    set lineNum 1
+    foreach line $lines {
+        set searchLine $line
+        if {!$searchPanelCaseSensitive} {
+            set searchLine [string tolower $line]
+        }
+        
+        if {$searchPanelWholeWord} {
+            # Whole word search
+            set words [split $searchLine]
+            if {[lsearch $words $searchPattern] >= 0} {
+                lappend searchPanelResults $lineNum
+                .p.search_panel.results.list insert end "Line $lineNum: [string range $line 0 60]..."
+            }
+        } else {
+            # Substring search
+            if {[string match "*$searchPattern*" $searchLine]} {
+                lappend searchPanelResults $lineNum
+                .p.search_panel.results.list_view.list insert end "Line $lineNum: [string range $line 0 60]..."
+            }
+        }
+        incr lineNum
+    }
+    
+    # Highlight all matches
+    searchPanelHighlightMatches
+    searchPanelUpdateStatus
+    
+    # Update mini-map if visible
+    if {$searchCurrentTab eq "minimap"} {
+        updateMiniMap
+    }
+}
+
+# Highlight search matches
+proc searchPanelHighlightMatches {} {
+    global searchPanelText logview searchPanelCaseSensitive
+    
+    # Clear previous highlights
+    $logview tag remove searchPanelHighlight 1.0 end
+    $logview tag remove searchPanelCurrentMatch 1.0 end
+    
+    if {$searchPanelText eq ""} {
+        return
+    }
+    
+    # Configure highlight tags
+    $logview tag configure searchPanelHighlight -background "#ffeb3b" -foreground "#000000"
+    $logview tag configure searchPanelCurrentMatch -background "#4fc3f7" -foreground "#000000"
+    
+    # Get all text
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    
+    set lineNum 1
+    foreach line $lines {
+        set searchLine $line
+        if {!$searchPanelCaseSensitive} {
+            set searchLine [string tolower $line]
+        }
+        
+        # Find all occurrences of search text in this line
+        set start 0
+        set searchPattern $searchPanelText
+        if {!$searchPanelCaseSensitive} {
+            set searchPattern [string tolower $searchPanelText]
+        }
+        
+        while {[set pos [string first $searchPattern $searchLine $start]] != -1} {
+            set lineStart "$lineNum.0"
+            set matchStart "$lineNum.$pos"
+            set matchEnd "$lineNum.[expr {$pos + [string length $searchPanelText]}]"
+            
+            # Add search highlight tag
+            $logview tag add searchPanelHighlight $matchStart $matchEnd
+            
+            set start [expr {$pos + 1}]
+        }
+        incr lineNum
+    }
+    
+    # Set tag priorities
+    $logview tag raise searchPanelHighlight
+    $logview tag raise searchPanelCurrentMatch
+}
+
+# Jump to search result
+proc searchPanelJumpToResult {} {
+    global searchPanelResults searchPanelCurrentIndex searchCurrentTab logview
+    
+    if {$searchPanelCurrentIndex >= 0 && $searchPanelCurrentIndex < [llength $searchPanelResults]} {
+        set targetLine [lindex $searchPanelResults $searchPanelCurrentIndex]
+        set lineStart "$targetLine.0"
+        set lineEnd "$targetLine.end"
+        
+        # Clear previous current match highlights
+        $logview tag remove searchPanelCurrentMatch 1.0 end
+        
+        # Add current match highlight to entire line
+        $logview tag add searchPanelCurrentMatch $lineStart $lineEnd
+        
+        # Move cursor to the line
+        $logview mark set insert $lineStart
+        
+        # Scroll to line
+        $logview see $lineStart
+        
+        # Update current line highlight
+        highlightCurrentLine
+        
+        # Focus on logview
+        focus $logview
+        
+        # Update listbox selection
+        .p.search_panel.results.list_view.list selection clear 0 end
+        .p.search_panel.results.list_view.list selection set $searchPanelCurrentIndex
+        .p.search_panel.results.list_view.list see $searchPanelCurrentIndex
+        
+        # Update mini-map if visible
+        if {$searchCurrentTab eq "minimap"} {
+            updateMiniMapScrollbar
+        }
+    }
+}
+
+# Update search panel status
+proc searchPanelUpdateStatus {} {
+    global searchPanelResults searchPanelCurrentIndex
+    
+    if {[llength $searchPanelResults] > 0} {
+        set current [expr {$searchPanelCurrentIndex + 1}]
+        set total [llength $searchPanelResults]
+        .p.search_panel.results.status configure -text "$current of $total matches"
+    } else {
+        .p.search_panel.results.status configure -text "No matches found"
+    }
+}
+
+# Update search as user types
+proc searchPanelUpdate {} {
+    global searchPanelText
+    # Debounce search updates - faster response
+    after cancel "searchPanelPerformSearch"
+    after 100 "searchPanelPerformSearch"
+}
+
+# Show search tab (list or minimap)
+proc showSearchTab {tab} {
+    global searchCurrentTab dark_button_active dark_button_bg
+    
+    set searchCurrentTab $tab
+    
+    if {$tab eq "list"} {
+        pack forget .p.search_panel.results.minimap_view
+        pack .p.search_panel.results.list_view -side top -fill both -expand yes
+        .p.search_panel.results.tabs.list configure -bg $dark_button_active
+        .p.search_panel.results.tabs.minimap configure -bg $dark_button_bg
+    } else {
+        pack forget .p.search_panel.results.list_view
+        pack .p.search_panel.results.minimap_view -side top -fill both -expand yes
+        .p.search_panel.results.tabs.minimap configure -bg $dark_button_active
+        .p.search_panel.results.tabs.list configure -bg $dark_button_bg
+        
+        # Update mini-map when switching to it
+        updateMiniMap
+    }
+}
+
+# Update mini-map view
+proc updateMiniMap {} {
+    global logview searchPanelText searchPanelCaseSensitive
+    
+    set canvas .p.search_panel.results.minimap_view.canvas
+    $canvas delete all
+    
+    # Get all text from logview
+    set allText [$logview get 1.0 end]
+    set lines [split $allText "\n"]
+    set totalLines [llength $lines]
+    
+    if {$totalLines == 0} {
+        $canvas create text 10 10 -text "No log content" -fill $dark_fg -anchor nw
+        return
+    }
+    
+    # Calculate mini-map dimensions
+    set canvasHeight 200
+    set lineHeight [expr {max(1, $canvasHeight / $totalLines)}]
+    set canvasWidth 280
+    
+    # Configure canvas scroll region
+    $canvas configure -scrollregion "0 0 $canvasWidth [expr {$totalLines * $lineHeight}]"
+    
+    # Prepare search pattern
+    set searchPattern ""
+    if {$searchPanelText ne ""} {
+        set searchPattern $searchPanelText
+        if {!$searchPanelCaseSensitive} {
+            set searchPattern [string tolower $searchPattern]
+        }
+    }
+    
+    # Draw mini-map lines
+    set y 0
+    for {set i 0} {$i < $totalLines} {incr i} {
+        set line [lindex $lines $i]
+        set lineNum [expr {$i + 1}]
+        
+        # Determine line color based on content and search
+        set lineColor "#666666"  ;# Default gray
+        
+        # Check if line contains search pattern
+        if {$searchPattern ne ""} {
+            set searchLine $line
+            if {!$searchPanelCaseSensitive} {
+                set searchLine [string tolower $line]
+            }
+            
+            if {[string match "*$searchPattern*" $searchLine]} {
+                set lineColor "#ffeb3b"  ;# Yellow for search matches
+            }
+        }
+        
+        # Different colors for different log levels
+        if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEF])} $line match level]} {
+            switch $level {
+                "E" { set lineColor "#ff4444" }  ;# Red for errors
+                "W" { set lineColor "#ffaa00" }  ;# Orange for warnings
+                "I" { set lineColor "#44ff44" }  ;# Green for info
+                "D" { set lineColor "#4488ff" }  ;# Blue for debug
+                "V" { set lineColor "#888888" }  ;# Gray for verbose
+                "F" { set lineColor "#ff0000" }  ;# Bright red for fatal
+            }
+        }
+        
+        # Override with search highlight if found
+        if {$searchPattern ne "" && [string match "*$searchPattern*" $searchLine]} {
+            set lineColor "#ffeb3b"
+        }
+        
+        # Draw line rectangle
+        $canvas create rectangle 0 $y $canvasWidth [expr {$y + $lineHeight}] \
+            -fill $lineColor -outline "" -tags "line_$lineNum"
+        
+        # Add line number text for important lines
+        if {$lineHeight >= 8} {
+            $canvas create text 2 [expr {$y + 2}] -text $lineNum \
+                -fill "#ffffff" -anchor nw -font "TkDefaultFont 6" \
+                -tags "text_$lineNum"
+        }
+        
+        set y [expr {$y + $lineHeight}]
+    }
+    
+    # Update scrollbar
+    updateMiniMapScrollbar
+}
+
+# Update mini-map scrollbar
+proc updateMiniMapScrollbar {} {
+    global logview
+    
+    set canvas .p.search_panel.results.minimap_view.canvas
+    set scrollbar .p.search_panel.results.minimap_view.scroll
+    
+    # Get current view position from main log view
+    set logViewport [$logview yview]
+    set logFirst [lindex $logViewport 0]
+    set logLast [lindex $logViewport 1]
+    
+    # Update mini-map scrollbar to match
+    $scrollbar set $logFirst $logLast
+    
+    # Draw viewport indicator
+    drawViewportIndicator $logFirst $logLast
+}
+
+# Draw viewport indicator on mini-map
+proc drawViewportIndicator {first last} {
+    set canvas .p.search_panel.results.minimap_view.canvas
+    
+    # Remove previous indicator
+    $canvas delete viewport_indicator
+    
+    # Get canvas dimensions
+    set canvasHeight [$canvas cget -height]
+    set canvasWidth [$canvas cget -width]
+    
+    # Calculate indicator position
+    set indicatorTop [expr {$first * $canvasHeight}]
+    set indicatorBottom [expr {$last * $canvasHeight}]
+    set indicatorHeight [expr {$indicatorBottom - $indicatorTop}]
+    
+    # Ensure minimum height
+    if {$indicatorHeight < 2} {
+        set indicatorHeight 2
+    }
+    
+    # Draw viewport indicator
+    $canvas create rectangle 0 $indicatorTop [expr {$canvasWidth - 1}] $indicatorBottom \
+        -fill "#4fc3f7" -outline "#2196f3" -width 1 \
+        -tags "viewport_indicator"
+}
+
+# Mini-map scroll command
+proc minimapScroll {args} {
+    global logview
+    
+    # Scroll main log view
+    eval $logview yview $args
+    
+    # Update mini-map viewport indicator
+    set logViewport [$logview yview]
+    set logFirst [lindex $logViewport 0]
+    set logLast [lindex $logViewport 1]
+    drawViewportIndicator $logFirst $logLast
+}
+
+# Handle mini-map click
+proc minimapClick {} {
+    global logview
+    
+    set canvas .p.search_panel.results.minimap_view.canvas
+    set scrollbar .p.search_panel.results.minimap_view.scroll
+    
+    # Get click position
+    set clickY [lindex [$canvas canvasx [lindex [$canvas canvasxy [%X %Y]] 1]] 1]
+    set canvasHeight [$canvas cget -height]
+    
+    # Get total scroll region
+    set scrollRegion [$canvas cget -scrollregion]
+    set totalHeight [lindex $scrollRegion 3]
+    
+    if {$totalHeight > 0} {
+        # Calculate target position
+        set targetFraction [expr {$clickY / $totalHeight}]
+        
+        # Jump to that position in main log view
+        $logview see [expr {int($targetFraction * [$logview index end-1c])}]
+        
+        # Update mini-map
+        updateMiniMapScrollbar
+    }
+}
+
+# Mini-map navigation up
+proc minimapNavigateUp {} {
+    global logview
+    
+    # Scroll up by one page in main log view
+    $logview yview scroll -1 pages
+    
+    # Update mini-map
+    updateMiniMapScrollbar
+}
+
+# Mini-map navigation down  
+proc minimapNavigateDown {} {
+    global logview
+    
+    # Scroll down by one page in main log view
+    $logview yview scroll 1 pages
+    
+    # Update mini-map
+    updateMiniMapScrollbar
+}
+
+# Clear search panel
+proc searchPanelClear {} {
+    global searchPanelText searchPanelResults searchPanelCurrentIndex searchCurrentTab logview
+    
+    set searchPanelText ""
+    set searchPanelResults {}
+    set searchPanelCurrentIndex -1
+    
+    .p.search_panel.results.list_view.list delete 0 end
+    .p.search_panel.results.status configure -text "No search performed"
+    
+    # Clear highlights
+    $logview tag remove searchPanelHighlight 1.0 end
+    $logview tag remove searchPanelCurrentMatch 1.0 end
+    
+    # Update mini-map if visible
+    if {$searchCurrentTab eq "minimap"} {
+        updateMiniMap
+    }
+    
+    # Clear entry
+    .p.search_panel.input_frame.entry delete 0 end
+    focus .p.search_panel.input_frame.entry
+}
 
 #==============================================================================
 # End of Main Window UI
