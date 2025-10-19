@@ -55,10 +55,67 @@ namespace eval ::LogCatch {
     
     # Check for GNU Awk support
     proc checkGnuAwk {} {
-        set foundStatus [catch {exec awk --version | grep -qs "GNU Awk"}]
-        set useGnuAwk [expr $foundStatus == 0 ? 1 : 0]
+        variable PLATFORM
+        variable OS
+        
+        # Try to find awk executable
+        set awkFound 0
+        set useGnuAwk 0
+        
+        # First check if awk is in PATH
+        set awkStatus [catch {exec awk --version} awkVersion]
+        
+        if {$awkStatus == 0} {
+            # awk found, check if it's GNU Awk
+            if {[string match "*GNU Awk*" $awkVersion] || [string match "*gawk*" $awkVersion]} {
+                set useGnuAwk 1
+                set awkFound 1
+                puts "GNU Awk found: awk is available"
+            } else {
+                # Some other awk (BSD awk, etc.)
+                set awkFound 1
+                puts "Non-GNU awk found: $awkVersion"
+            }
+        } else {
+            # awk not found in PATH
+            puts "awk not found in PATH"
+            
+            # On Windows, try to find awk in common Git for Windows locations
+            if {$PLATFORM == "windows" || $OS == "Windows NT"} {
+                set gitAwkPaths [list \
+                    "C:/Program Files/Git/usr/bin/awk.exe" \
+                    "C:/Program Files (x86)/Git/usr/bin/awk.exe" \
+                    "C:/msysgit/usr/bin/awk.exe" \
+                ]
+                
+                foreach awkPath $gitAwkPaths {
+                    if {[file executable $awkPath]} {
+                        # Found awk, add it to PATH for this session
+                        set binDir [file dirname $awkPath]
+                        set ::env(PATH) "$binDir;$::env(PATH)"
+                        puts "Found awk at: $awkPath"
+                        puts "Added to PATH: $binDir"
+                        
+                        # Verify it works now
+                        set testStatus [catch {exec awk --version} testVersion]
+                        if {$testStatus == 0} {
+                            set awkFound 1
+                            if {[string match "*GNU Awk*" $testVersion]} {
+                                set useGnuAwk 1
+                            }
+                            puts "Successfully configured awk"
+                        }
+                        break
+                    }
+                }
+            }
+        }
+        
         ::LogCatch::State::setValue Config UseGnuAwk $useGnuAwk
-        puts "UseGnuAwk: $useGnuAwk"
+        ::LogCatch::State::setValue Config AwkFound $awkFound
+        puts "UseGnuAwk: $useGnuAwk, AwkFound: $awkFound"
+        
+        return $awkFound
     }
     
     # Set default editor based on platform

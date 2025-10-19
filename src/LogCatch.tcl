@@ -938,8 +938,37 @@ proc getAutoSaveFileName {} {
 proc openSource {} {
     global Fd LoadFile eFilter iFilter Device LineCount \
     statusTwo status3rd AppName ADB_PATH LogType ReadingLabel ProcessFilterExpression TagFilter ProcessTagFilter ProcessAndOrTag \
-    LoadFileMode AutoSaveDeviceLog AutoSaveFileName IgnoreCaseFilter UseGnuAwk LoadFiles
+    LoadFileMode AutoSaveDeviceLog AutoSaveFileName IgnoreCaseFilter UseGnuAwk LoadFiles AwkFound PLATFORM
     
+    # Check if awk is available
+    if {!$AwkFound} {
+        set errorMsg "ERROR: awk command not found!\n\n"
+        append errorMsg "LogCatch requires 'awk' to filter and process log files.\n\n"
+        
+        if {$PLATFORM == "windows" || [info exists ::tcl_platform(os)] && $::tcl_platform(os) == "Windows NT"} {
+            append errorMsg "On Windows, please install Git for Windows which includes awk:\n"
+            append errorMsg "  Download: https://git-scm.com/download/win\n\n"
+            append errorMsg "After installation:\n"
+            append errorMsg "  1. Restart LogCatch\n"
+            append errorMsg "  2. Make sure Git's bin directory is in your PATH\n"
+            append errorMsg "     (Usually: C:\\Program Files\\Git\\usr\\bin)\n\n"
+            append errorMsg "Alternative: You can also install gawk separately:\n"
+            append errorMsg "  - Use Chocolatey: choco install gawk\n"
+            append errorMsg "  - Or download from: https://gnuwin32.sourceforge.net/packages/gawk.htm"
+        } else {
+            append errorMsg "Please install awk/gawk using your package manager:\n"
+            append errorMsg "  - Ubuntu/Debian: sudo apt-get install gawk\n"
+            append errorMsg "  - Fedora/RHEL: sudo yum install gawk\n"
+            append errorMsg "  - macOS: brew install gawk"
+        }
+        
+        tk_messageBox \
+            -title "Missing Dependency: awk" \
+            -message $errorMsg \
+            -type ok \
+            -icon error
+        return
+    }
     
     closeLoadingFd
     set deny "!"

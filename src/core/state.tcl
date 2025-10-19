@@ -79,6 +79,7 @@ namespace eval ::LogCatch::State {
         variable AutoSaveDirectory ""
         variable AutoSaveProcessId ""
         variable UseGnuAwk 0
+        variable AwkFound 0
     }
     
     # Task state
