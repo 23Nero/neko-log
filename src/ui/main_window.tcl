@@ -68,11 +68,6 @@ pack [label .b.linecount -text "0" -relief ridge -bg $dark_frame_bg -fg $dark_fg
 pack [label .b.eof -text $EOFLabel -relief ridge -fg red -bg $dark_frame_bg] -side left
 pack [label .b.source -text "Source:" -relief ridge -bg $dark_frame_bg -fg $dark_fg] -side left
 
-# Line numbers toggle button
-pack [button .b.linenumbers -text "Line Numbers" -command "toggleLineNumbers" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side left -padx 2
-
 # Rounded button style
 pack [button .b.editor -text "Editor" -command openEditor \
     -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
@@ -141,8 +136,6 @@ menu .mbar.v -tearoff 0 -bg $dark_frame_bg -fg $dark_fg \
     -accelerator "Ctrl+-"
 .mbar.v add command -label "Reset Zoom" -command "resetFontSize LogViewFontName LogViewFontSize \$DefaultFontSize" \
     -accelerator "Ctrl+0"
-.mbar.v add separator
-.mbar.v add command -label "Toggle Line Numbers" -command "toggleLineNumbers"
 .mbar.v add separator
 .mbar.v add command -label "Search" -command "openSearchDialog" -accelerator "Ctrl+F"
 
@@ -425,11 +418,6 @@ pack [button $filse.clear -text "Clear" \
 bind $filsi.entry <Return> "updateFilter $filsi.entry $filse.entry"
 bind $filse.entry <Return> "updateFilter $filsi.entry $filse.entry"
 
-# Filter Help button
-pack [button $filsi.help -text "Help" -command "source src/ui/filter_help.tcl; showFilterHelp" \
-    -bg $dark_button_bg -fg $dark_button_fg -activebackground $dark_button_active \
-    -relief flat -bd 0 -padx 8 -pady 2] -side right -padx 5
-
 #------------------------------------------------------------------------------
 # Search and Highlight Controls
 #------------------------------------------------------------------------------
@@ -504,13 +492,6 @@ foreach colorTag [lsort [array names TextColorTags]] {
 set LogView $r.l
 puts "TextView Options: $TextViewColorOptions"
 
-# Create dual text widgets: line numbers and log content
-# Line numbers text widget
-text $r.linenums -width 6 -bg $dark_bg -fg $dark_fg \
-    -insertbackground $dark_fg -selectbackground $dark_button_bg \
-    -selectforeground $dark_button_fg -state disabled \
-    -wrap none -font "TkFixedFont"
-
 # Main log content text widget
 eval text $r.l $TextViewColorOptions \
     -xscrollcommand \"$r.s0 set\" \
@@ -523,24 +504,12 @@ eval text $r.l $TextViewColorOptions \
 scrollbar $r.s0 -orient horizontal -command "$r.l xview" \
     -bg $dark_frame_bg -troughcolor $dark_bg \
     -activebackground $dark_button_bg -relief flat -bd 0
-scrollbar $r.s1 -command "syncScroll" \
+scrollbar $r.s1 -command "$r.l yview" \
     -bg $dark_frame_bg -troughcolor $dark_bg \
     -activebackground $dark_button_bg -relief flat -bd 0
 
-# Bind events (optimized)
+# Bind events
 bind $LogView <1> "focus $LogView"
-bind $r.l <KeyPress> "syncLineNumbers"
-bind $r.l <Button-1> "syncLineNumbers"
-bind $r.l <MouseWheel> "syncLineNumbers"
-bind $r.l <Configure> "syncLineNumbers"
-bind $r.l <Button-4> "syncLineNumbers"
-bind $r.l <Button-5> "syncLineNumbers"
-bind $r.l <KeyPress-Up> "syncLineNumbers"
-bind $r.l <KeyPress-Down> "syncLineNumbers"
-bind $r.l <KeyPress-Prior> "syncLineNumbers"
-bind $r.l <KeyPress-Next> "syncLineNumbers"
-bind $r.l <KeyPress-Home> "syncLineNumbers"
-bind $r.l <KeyPress-End> "syncLineNumbers"
 
 # Pack widgets
 pack $r.s1 -side right -anchor e -fill y
@@ -1009,7 +978,7 @@ proc closeSearchDialog {} {
 
 # Find next occurrence
 proc findNext {} {
-    global searchText lastSearchText searchResults currentSearchIndex logview showLineNumbers
+    global searchText lastSearchText searchResults currentSearchIndex logview
     
     if {$searchText eq ""} {
         return
@@ -1042,11 +1011,6 @@ proc findNext {} {
     set targetLine [lindex $searchResults $currentSearchIndex]
     jumpToLine $targetLine
     
-    # Update line numbers if enabled
-    if {$showLineNumbers} {
-        updateLineNumbers
-    }
-    
     # Update status
     updateSearchStatus
     
@@ -1058,7 +1022,7 @@ proc findNext {} {
 
 # Find previous occurrence
 proc findPrevious {} {
-    global searchText lastSearchText searchResults currentSearchIndex logview showLineNumbers
+    global searchText lastSearchText searchResults currentSearchIndex logview
     
     if {$searchText eq ""} {
         return
@@ -1104,11 +1068,6 @@ proc findPrevious {} {
     # Jump to line
     set targetLine [lindex $searchResults $currentSearchIndex]
     jumpToLine $targetLine
-    
-    # Update line numbers if enabled
-    if {$showLineNumbers} {
-        updateLineNumbers
-    }
     
     # Update status
     updateSearchStatus
@@ -1184,7 +1143,7 @@ proc highlightAllMatches {} {
 
 # Jump to specific line with enhanced highlighting
 proc jumpToLine {lineNum} {
-    global logview showLineNumbers
+    global logview
     
     # Calculate line position
     set lineStart "$lineNum.0"
@@ -1199,11 +1158,6 @@ proc jumpToLine {lineNum} {
     
     # Scroll to line
     $logview see $lineStart
-    
-    # Update line numbers if enabled
-    if {$showLineNumbers} {
-        updateLineNumbers
-    }
     
     # Focus on logview
     focus $logview
@@ -1231,9 +1185,9 @@ proc clearSearch {} {
     }
 }
 
-# Update search status with line numbers
+# Update search status
 proc updateSearchStatus {} {
-    global searchResults currentSearchIndex showLineNumbers
+    global searchResults currentSearchIndex
     
     if {[llength $searchResults] > 0} {
         set current [expr {$currentSearchIndex + 1}]
@@ -1242,11 +1196,7 @@ proc updateSearchStatus {} {
         
         # Update status in dialog if it exists
         if {[winfo exists .search]} {
-            if {$showLineNumbers} {
-                .search.frame.bottom.status configure -text "Match $current of $total (Line $currentLine)"
-            } else {
-                .search.frame.bottom.status configure -text "Match $current of $total"
-            }
+            .search.frame.bottom.status configure -text "Match $current of $total (Line $currentLine)"
         }
         
         puts "Search: $current of $total matches (Line $currentLine)"
@@ -1260,172 +1210,6 @@ proc updateSearchStatus {} {
 # Bind Ctrl+F to open search
 bind . <Control-f> "openSearchDialog"
 bind . <Control-F> "openSearchDialog"
-
-#==============================================================================
-# Line Numbers Management
-#==============================================================================
-
-# Global variable for line numbers state
-set showLineNumbers 0
-
-# Toggle line numbers display
-proc toggleLineNumbers {} {
-    global showLineNumbers logview
-    
-    set showLineNumbers [expr {!$showLineNumbers}]
-    
-    if {$showLineNumbers} {
-        .b.linenumbers configure -text "Hide Line Numbers"
-        showLineNumbers
-    } else {
-        .b.linenumbers configure -text "Line Numbers"
-        hideLineNumbers
-    }
-    
-    # Update search status to reflect line numbers state
-    updateSearchStatus
-}
-
-# Show line numbers
-proc showLineNumbers {} {
-    global logview
-    
-    # Get the parent frame of logview
-    set parent [winfo parent $logview]
-    
-    # Pack line numbers widget
-    pack $parent.linenums -side left -fill y -before $logview
-    
-    # Update line numbers
-    updateLineNumbers
-}
-
-# Hide line numbers
-proc hideLineNumbers {} {
-    global logview
-    
-    # Get the parent frame of logview
-    set parent [winfo parent $logview]
-    
-    # Unpack line numbers widget
-    pack forget $parent.linenums
-}
-
-# Update line numbers (optimized)
-proc updateLineNumbers {} {
-    global logview showLineNumbers lastLineCount
-    
-    if {!$showLineNumbers} {
-        return
-    }
-    
-    # Get the parent frame of logview
-    set parent [winfo parent $logview]
-    
-    # Get current line count
-    set lineCount [$logview index end-1c]
-    set lineCount [lindex [split $lineCount .] 0]
-    
-    # Only update if line count changed
-    if {[info exists lastLineCount] && $lineCount == $lastLineCount} {
-        return
-    }
-    
-    set lastLineCount $lineCount
-    
-    # Clear line numbers
-    $parent.linenums configure -state normal
-    $parent.linenums delete 1.0 end
-    
-    # Add line numbers (batch insert for performance)
-    set lineNumbers ""
-    for {set i 1} {$i <= $lineCount} {incr i} {
-        append lineNumbers "$i\n"
-    }
-    
-    $parent.linenums insert end $lineNumbers
-    $parent.linenums configure -state disabled
-}
-
-# Sync scroll between line numbers and log content
-proc syncScroll {args} {
-    global logview showLineNumbers
-    
-    if {!$showLineNumbers} {
-        return
-    }
-    
-    # Get the parent frame of logview
-    set parent [winfo parent $logview]
-    
-    # Sync scroll
-    eval $parent.linenums yview $args
-    eval $logview yview $args
-    
-    # Update search status when scrolling
-    updateSearchStatus
-}
-
-# Sync line numbers when content changes (optimized)
-proc syncLineNumbers {} {
-    global logview showLineNumbers updatePending
-    
-    if {!$showLineNumbers} {
-        return
-    }
-    
-    # Prevent multiple updates
-    if {[info exists updatePending] && $updatePending} {
-        return
-    }
-    
-    set updatePending 1
-    after idle {
-        global updatePending
-        set updatePending 0
-        updateLineNumbers
-        recalculateSearchResults
-    }
-}
-
-# Recalculate search results when line numbers change
-proc recalculateSearchResults {} {
-    global searchText searchResults currentSearchIndex logview
-    
-    if {$searchText eq ""} {
-        return
-    }
-    
-    # Get all text from logview
-    set allText [$logview get 1.0 end]
-    set lines [split $allText "\n"]
-    
-    # Find all matches (case-insensitive)
-    set searchResults {}
-    set lineNum 1
-    set searchTextLower [string tolower $searchText]
-    
-    foreach line $lines {
-        set lineLower [string tolower $line]
-        if {[string match "*$searchTextLower*" $lineLower]} {
-            lappend searchResults $lineNum
-        }
-        incr lineNum
-    }
-    
-    # Reset current index if needed
-    if {$currentSearchIndex >= [llength $searchResults]} {
-        set currentSearchIndex 0
-    }
-    
-    # Highlight all matches
-    highlightAllMatches
-    
-    # Update search status
-    updateSearchStatus
-}
-
-
 
 #==============================================================================
 # End of Main Window UI
