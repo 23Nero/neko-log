@@ -573,15 +573,22 @@ scrollbar $r.s0 -orient horizontal -command "$r.l xview" \
     -bg #505050 -troughcolor $dark_bg \
     -activebackground #707070 -relief raised -bd 1 \
     -highlightthickness 0 -width 12
-scrollbar $r.s1 -orient vertical -command "$r.l yview" \
+scrollbar $r.s1 -orient vertical -command "syncScroll" \
     -bg #505050 -troughcolor $dark_bg \
     -activebackground #707070 -relief raised -bd 1 \
     -highlightthickness 0 -width 12
 
+# Line number text widget (VSCode-style)
+text $r.linenum -width 6 -bg "#1e1e1e" -fg "#858585" \
+    -relief flat -bd 0 -highlightthickness 0 \
+    -state disabled -takefocus 0 \
+    -font $LogViewFontName \
+    -cursor arrow
+
 # Main log content text widget
 eval text $r.l $TextViewColorOptions \
     -xscrollcommand \"$r.s0 set\" \
-    -yscrollcommand \"$r.s1 set\" \
+    -yscrollcommand \"syncScrollbar\" \
     -wrap $WrapMode -bg $dark_entry_bg -fg $dark_entry_fg \
     -insertbackground $dark_fg -selectbackground $dark_button_bg \
     -selectforeground $dark_button_fg
@@ -591,12 +598,150 @@ bind $LogView <1> "focus $LogView"
 
 # Pack widgets
 pack $r.s1 -side right -anchor e -fill y
+pack $r.linenum -side left -anchor w -fill y
 pack $r.l -anchor e -fill both -expand yes
 pack $r.s0 -anchor s -fill x
 
 # Set global reference
-global logview
+global logview linenumview
 set logview $r.l
+set linenumview $r.linenum
+
+#------------------------------------------------------------------------------
+# Line Number Synchronization Procedures
+#------------------------------------------------------------------------------
+
+# Sync scrolling between line numbers and main text
+proc syncScroll {args} {
+    global logview linenumview
+    
+    # Check if widgets exist
+    if {![info exists logview] || ![winfo exists $logview]} {
+        return
+    }
+    if {![info exists linenumview] || ![winfo exists $linenumview]} {
+        return
+    }
+    
+    # Scroll both widgets
+    eval $logview yview $args
+    eval $linenumview yview $args
+}
+
+# Sync scrollbar with both widgets
+proc syncScrollbar {first last} {
+    global logview linenumview
+    
+    # Update scrollbar with the two fraction values
+    if {[winfo exists .p.rf.s1]} {
+        .p.rf.s1 set $first $last
+    }
+    
+    # Check if widgets exist before syncing
+    if {![info exists logview] || ![winfo exists $logview]} {
+        return
+    }
+    if {![info exists linenumview] || ![winfo exists $linenumview]} {
+        return
+    }
+    
+    # Sync line number view
+    $linenumview yview moveto [lindex [$logview yview] 0]
+}
+
+# Global variables for line number optimization
+set lineNumberUpdatePending 0
+set lineNumberLastCount 0
+
+# Optimized: Schedule line number update (throttled)
+proc updateLineNumbers {} {
+    global lineNumberUpdatePending
+    
+    # If update is already scheduled, skip
+    if {$lineNumberUpdatePending} {
+        return
+    }
+    
+    # Schedule update to run later (throttle)
+    set lineNumberUpdatePending 1
+    after 500 updateLineNumbersNow
+}
+
+# Immediate line number update (internal use)
+proc updateLineNumbersNow {} {
+    global logview linenumview lineNumberUpdatePending lineNumberLastCount
+    
+    set lineNumberUpdatePending 0
+    
+    # Check if widgets exist
+    if {![info exists logview] || ![winfo exists $logview]} {
+        return
+    }
+    if {![info exists linenumview] || ![winfo exists $linenumview]} {
+        return
+    }
+    
+    # Get total number of lines in log view
+    set totalLines [expr {int([$logview index end-1c])}]
+    
+    # Skip if line count hasn't changed significantly (optimization)
+    if {$totalLines == $lineNumberLastCount} {
+        return
+    }
+    
+    set lineNumberLastCount $totalLines
+    
+    # Enable editing temporarily
+    $linenumview configure -state normal
+    
+    # Use efficient bulk insert instead of loop
+    if {$totalLines < 10000} {
+        # For small logs, regenerate all
+        $linenumview delete 1.0 end
+        set lineText ""
+        for {set i 1} {$i <= $totalLines} {incr i} {
+            append lineText [format "%5d\n" $i]
+        }
+        $linenumview insert 1.0 $lineText
+    } else {
+        # For large logs, append only new lines
+        set currentLines [expr {int([$linenumview index end-1c])}]
+        if {$currentLines < $totalLines} {
+            set lineText ""
+            for {set i [expr {$currentLines + 1}]} {$i <= $totalLines} {incr i} {
+                append lineText [format "%5d\n" $i]
+            }
+            $linenumview insert end $lineText
+        } elseif {$currentLines > $totalLines} {
+            # If cleared, regenerate
+            $linenumview delete 1.0 end
+            set lineText ""
+            for {set i 1} {$i <= $totalLines} {incr i} {
+                append lineText [format "%5d\n" $i]
+            }
+            $linenumview insert 1.0 $lineText
+        }
+    }
+    
+    # Disable editing
+    $linenumview configure -state disabled
+    
+    # Sync scrolling
+    $linenumview yview moveto [lindex [$logview yview] 0]
+}
+
+# Force immediate line number update (for external use)
+proc updateLineNumbersForce {} {
+    global lineNumberUpdatePending
+    
+    # Cancel any pending update
+    if {$lineNumberUpdatePending} {
+        set lineNumberUpdatePending 0
+    }
+    
+    # Update immediately
+    updateLineNumbersNow
+}
 
 # Configure color tags for log view
 foreach colorTag [array names TextColorTags] {
@@ -611,6 +756,57 @@ foreach colorTag [array names TextColorTags] {
     puts "Configuring tag $colorTag: $colorOptions"
     eval $logview tag config $colorTag $colorOptions
 }
+
+# Configure current line highlighting tag (VSCode-style)
+$logview tag configure currentLine -background "#3a3a3a"
+
+# Configure search-related tags with higher priority
+$logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
+$logview tag configure currentMatch -background "#4fc3f7" -foreground "#000000"
+
+# Set tag priorities (lower tags drawn first, higher tags on top)
+$logview tag raise currentLine
+$logview tag raise searchHighlight
+$logview tag raise currentMatch
+
+#------------------------------------------------------------------------------
+# Current Line Highlighting (VSCode-style)
+#------------------------------------------------------------------------------
+
+# Procedure to highlight the current line
+proc highlightCurrentLine {} {
+    global logview
+    
+    # Check if widget exists
+    if {![info exists logview] || ![winfo exists $logview]} {
+        return
+    }
+    
+    # Remove previous current line highlight
+    $logview tag remove currentLine 1.0 end
+    
+    # Get current cursor position
+    set cursorPos [$logview index insert]
+    set lineNum [lindex [split $cursorPos "."] 0]
+    
+    # Highlight the entire current line
+    set lineStart "$lineNum.0"
+    set lineEnd "$lineNum.end"
+    $logview tag add currentLine $lineStart $lineEnd
+}
+
+# Bind events to update current line highlight
+bind $LogView <ButtonRelease-1> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Up> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Down> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Left> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Right> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Home> "+highlightCurrentLine"
+bind $LogView <KeyRelease-End> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Prior> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Next> "+highlightCurrentLine"
+bind $LogView <KeyRelease-Return> "+highlightCurrentLine"
+bind $LogView <FocusIn> "+highlightCurrentLine"
 
 #------------------------------------------------------------------------------
 # Log View Context Menu
@@ -1209,9 +1405,8 @@ proc highlightAllMatches {} {
             set matchStart "$lineNum.$pos"
             set matchEnd "$lineNum.[expr {$pos + [string length $searchText]}]"
             
-            # Add search highlight tag (ensure proper coverage)
+            # Add search highlight tag
             $logview tag add searchHighlight $matchStart $matchEnd
-            $logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
             
             set start [expr {$pos + 1}]
         }
@@ -1232,10 +1427,15 @@ proc jumpToLine {lineNum} {
     
     # Add current match highlight to entire line
     $logview tag add currentMatch $lineStart $lineEnd
-    $logview tag configure currentMatch -background "#4fc3f7" -foreground "#000000"
+    
+    # Move cursor to the line
+    $logview mark set insert $lineStart
     
     # Scroll to line
     $logview see $lineStart
+    
+    # Update current line highlight
+    highlightCurrentLine
     
     # Focus on logview
     focus $logview

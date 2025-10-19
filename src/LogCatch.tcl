@@ -116,6 +116,8 @@ proc closeLoadBuffer {} {
     closeLoadingFd
     closeWaitingFd
     stopAutoSavingFile
+    # Force immediate line number update after loading is complete
+    updateLineNumbersForce
 }
 
 proc delayedNextSource {} {
@@ -381,6 +383,7 @@ proc updateViewOptimized {} {
     set trackTailTask [after 100 trackTail]
 
     # Less frequent UI updates for better performance
+    # No line number updates during loading for maximum speed
     if {[expr $LineCount % 500] == 0} {
         update idletasks
     } elseif {[expr $LineCount % 100] == 0} {
@@ -1383,11 +1386,24 @@ proc getColorAndSet {w} {
 }
 
 proc clearLogView {} {
-    global logview LineCount statusOne StartLabel LastLogLevel
+    global logview linenumview LineCount statusOne StartLabel LastLogLevel lineNumberLastCount
     $logview config -state normal
     $logview delete 1.0 end
     # $logview insert 1.0 $StartLabel colorBlk
     $logview config -state disabled
+    
+    # Clear line numbers and reset counter
+    if {[info exists linenumview] && [winfo exists $linenumview]} {
+        $linenumview config -state normal
+        $linenumview delete 1.0 end
+        $linenumview config -state disabled
+    }
+    
+    # Reset line number cache
+    if {[info exists lineNumberLastCount]} {
+        set lineNumberLastCount 0
+    }
+    
     set LastLogLevel "V"
     set LineCount 0
     clearSearchAll
