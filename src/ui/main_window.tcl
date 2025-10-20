@@ -183,6 +183,16 @@ menu .mbar.i.d -bg $dark_frame_bg -fg $dark_fg \
 .mbar.i.d add command -label "Detect Devices" -command "detectDevices" -underline 0
 .mbar.i.d add separator
 
+# SSH submenu
+.mbar.i add cascade -menu .mbar.i.s -label "SSH" -underline 0
+menu .mbar.i.s -bg $dark_frame_bg -fg $dark_fg \
+    -activebackground $dark_button_bg -activeforeground $dark_button_fg \
+    -selectcolor $dark_button_bg
+.mbar.i.s add command -label "Configure SSH" -command "::LogCatch::SSH::UI::createSshConfigDialog" -underline 0
+.mbar.i.s add command -label "SSH Status" -command "::LogCatch::SSH::UI::showSshStatus" -underline 0
+.mbar.i.s add separator
+.mbar.i.s add command -label "Stop SSH" -command "::LogCatch::SSH::UI::stopSshConnection" -underline 0
+
 .mbar.i add separator
 
 # Files submenu

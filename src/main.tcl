@@ -21,9 +21,11 @@ source $runDir/src/core/constants.tcl
 source $runDir/src/core/state.tcl
 source $runDir/src/core/config.tcl
 source $runDir/src/core/app.tcl
+source $runDir/src/core/ssh_connection.tcl
 
-# Initialize application
+# Initialize application and SSH
 ::LogCatch::init $runDir
+::LogCatch::SSH::init
 
 # Source utilities
 source $runDir/src/utils/path_import.tcl
@@ -149,6 +151,7 @@ array set HighlightWord {}
 # Load UI
 puts "Loading UI..."
 source $runDir/src/ui/main_window.tcl
+source $runDir/src/ui/ssh_config.tcl
 
 # Load remaining procedures from LogCatch.tcl (everything after line 134)
 puts "Loading core procedures..."
