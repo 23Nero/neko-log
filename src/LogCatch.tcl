@@ -20,11 +20,11 @@
 # Ensure global variables are available (set in main.tcl)
 global AppName SDK_PATH ADB_PATH NO_ADB
 global runDir OS PLATFORM
-global logview
+global LogView
 
 
 proc changeFontSize {fName fSize {delta 0}} {
-    global logview DefaultFontSize
+    global LogView DefaultFontSize
     upvar $fName fontName $fSize fontSize
     if {$delta > 0} {
         incr fontSize
@@ -38,7 +38,7 @@ proc changeFontSize {fName fSize {delta 0}} {
 
 # Reset font size to default
 proc resetFontSize {fName fSize defaultSize} {
-    global logview
+    global LogView
     upvar $fName fontName $fSize fontSize
     set fontSize $defaultSize
     font config $fontName -size $fontSize
@@ -75,7 +75,7 @@ proc getTag {loglevel} {
 }
 
 proc logcat {{clear 1} fd {doFilter 0}} {
-    global logview Device Fd Encoding LineCount TrackTail LoadBufferSize Loading
+    global LogView Device Fd Encoding LineCount TrackTail LoadBufferSize Loading
     puts "logcat"
 
     if {$Fd == ""} {
@@ -188,7 +188,7 @@ proc loadBuffer {fd} {
 }
 
 proc readLine {fd} {
-    global logview LineCount statusOne LogLevels Loading
+    global LogView LineCount statusOne LogLevels Loading
 
     if {$Loading == -1} {
         puts "Stop Loading"
@@ -208,11 +208,12 @@ proc readLine {fd} {
             # Remove timestamps if enabled
             set displayLine [removeTimestamps $line]
             
-            set tag [getTag $loglevel]
+            set tag [getTagFast $loglevel]
+            #puts "LOG: level=$loglevel, tag=$tag, line=$displayLine"
             incr LineCount
-            $logview config -state normal
-            $logview insert end "$displayLine\n" $tag
-            $logview config -state disabled
+            $LogView config -state normal
+            $LogView insert end "$displayLine\n" $tag
+            $LogView config -state disabled
             $statusOne config -text $LineCount
             updateView
         }
@@ -253,10 +254,16 @@ proc readLineOptimized {fd batchLinesVar batchCountVar maxBatchSize} {
 # Fast log level detection
 proc getLogLevelFast {line} {
     # Optimized regex for common patterns
-    if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEF])} $line match level]} {
+    # Format: MM-DD HH:MM:SS.mmm PID TID LEVEL
+    if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEFA])} $line match level]} {
         return $level
     }
-    if {[regexp {^([VDIWEF])\s+} $line match level]} {
+    # Format: Any text LEVEL (most common)
+    if {[regexp {\s+([VDIWEFA])\s+} $line match level]} {
+        return $level
+    }
+    # Format: LEVEL at start
+    if {[regexp {^([VDIWEFA])\s+} $line match level]} {
         return $level
     }
     return "V"
@@ -326,14 +333,14 @@ proc getTagFast {loglevel} {
 
 # Optimized batch processing
 proc processBatchOptimized {batchLines} {
-    global logview LineCount statusOne
+    global LogView LineCount statusOne
     
     if {[llength $batchLines] == 0} {
         return
     }
     
     # Batch UI update
-    $logview config -state normal
+    $LogView config -state normal
     
     set batchText ""
     set batchTags {}
@@ -348,8 +355,8 @@ proc processBatchOptimized {batchLines} {
     }
     
     # Single insert operation
-    $logview insert end $batchText $batchTags
-    $logview config -state disabled
+    $LogView insert end $batchText $batchTags
+    $LogView config -state disabled
     
     # Update status
     $statusOne config -text $LineCount
@@ -610,9 +617,9 @@ proc stopAutoSavingFile {} {
 }
 
 proc changeWrapMode {args} {
-    global WrapMode logview
+    global WrapMode LogView
     .b.wmode config -text "LineWrap: $WrapMode"
-    $logview config -wrap  $WrapMode
+    $LogView config -wrap  $WrapMode
     update idletasks
     puts "changeWrapMode $WrapMode"
 }
@@ -1148,12 +1155,12 @@ proc highlightWord {colorTag {word ""}} {
     }
 
     set sCnt [lindex $HighlightWord($colorTag) 2]
-    set err [catch {$logview index ${colorTag}.last} index]
+    set err [catch {$LogView index ${colorTag}.last} index]
     if {$err} {
         set index 1.0
     } else {
-        set indexes [$logview tag prevrange $colorTag $index]
-        set curWord [$logview get [lindex $indexes 0] $index]
+        set indexes [$LogView tag prevrange $colorTag $index]
+        set curWord [$LogView get [lindex $indexes 0] $index]
         if {$curWord != "" && $word != "" && $curWord != $word} {
             removeHighlight $colorTag
             set index 1.0
@@ -1166,13 +1173,13 @@ proc highlightWord {colorTag {word ""}} {
     set cnt $sCnt
     while 1 {
         # puts "\"$word $index\""
-        set index [$logview search -count wordLen -- "$word" $index end]
+        set index [$LogView search -count wordLen -- "$word" $index end]
         if {$index == ""} {
             break
         }
         incr sCnt
-        $logview tag add $colorTag $index "$index + $wordLen chars"
-        set index [$logview index "$index + $wordLen chars"]
+        $LogView tag add $colorTag $index "$index + $wordLen chars"
+        set index [$LogView index "$index + $wordLen chars"]
     }
     set cntText ""
     if {$sCnt > 0} {
@@ -1180,7 +1187,7 @@ proc highlightWord {colorTag {word ""}} {
     }
     ${wentry}cnt config -text $cntText
     if {$sCnt > $cnt} {
-        $logview tag raise $colorTag
+        $LogView tag raise $colorTag
     }
     set HighlightWord($colorTag) [lreplace $HighlightWord($colorTag) 2 2 $sCnt]
 }
@@ -1206,30 +1213,30 @@ proc autoHighlight {colorTag} {
 }
 
 proc seekHighlight {colorTag key} {
-    global logview HighlightWord
+    global LogView HighlightWord
     if {$key == "Up" || $key == "Down" || $key == "dummy-clean"} {
-        set err [catch {$logview index ${colorTag}.last} index]
+        set err [catch {$LogView index ${colorTag}.last} index]
         if {$err} {
             return
         }
-        set bgcolor [$logview tag cget $colorTag -background]
-        set fgcolor [$logview tag cget $colorTag -foreground]
+        set bgcolor [$LogView tag cget $colorTag -background]
+        set fgcolor [$LogView tag cget $colorTag -foreground]
         set bgDark [::tk::Darken $bgcolor 120]
         set fgLight [::tk::Darken $fgcolor 100]
-        $logview tag config ${colorTag}Seek -background $bgDark -foreground $fgLight \
+        $LogView tag config ${colorTag}Seek -background $bgDark -foreground $fgLight \
         -spacing1 5 -spacing3 5 -relief raised -borderwidth 2 -lmargin1 3 -lmargin2 3 -rmargin 3 -offset 3
 
-        $logview config -state normal
+        $LogView config -state normal
         set w [lindex $HighlightWord($colorTag) 0]
         set idx [lindex $HighlightWord($colorTag) 1]
         set sCnt [lindex $HighlightWord($colorTag) 2]
-        set err [catch {$logview index ${colorTag}Seek.first} seekFirst]
-        set err [catch {$logview index ${colorTag}Seek.last} seekLast]
+        set err [catch {$LogView index ${colorTag}Seek.first} seekFirst]
+        set err [catch {$LogView index ${colorTag}Seek.last} seekLast]
         if {!$err} {
-            $logview tag remove ${colorTag}Seek 1.0 end
-            $logview delete $seekFirst $seekLast
+            $LogView tag remove ${colorTag}Seek 1.0 end
+            $LogView delete $seekFirst $seekLast
             set seekText [$w get]
-            set seekLast [$logview index "$seekFirst + [string length $seekText] chars"]
+            set seekLast [$LogView index "$seekFirst + [string length $seekText] chars"]
         }
         if {$err || $idx == "-1"} {
             set indexes [lindex $HighlightWord($colorTag) 3]
@@ -1240,41 +1247,41 @@ proc seekHighlight {colorTag key} {
         set indexes ""
         if {$key == "Up"} {
             if {$seekFirst == ""} {
-                set seekFirst [$logview index ${colorTag}.last]
+                set seekFirst [$LogView index ${colorTag}.last]
                 set idx [expr $sCnt + 1]
             }
-            set indexes [$logview tag prevrange $colorTag $seekFirst]
+            set indexes [$LogView tag prevrange $colorTag $seekFirst]
             set idxDelta -1
         } elseif {$key == "Down"} {
             if {$seekLast == ""} {
-                set seekLast [$logview index ${colorTag}.first]
+                set seekLast [$LogView index ${colorTag}.first]
                 set idx 0
             }
-            set indexes [$logview tag nextrange $colorTag $seekLast]
+            set indexes [$LogView tag nextrange $colorTag $seekLast]
             set idxDelta 1
         }
         if {$indexes != ""} {
             set seekFirst [lindex $indexes 0]
             if {$idx == -1} {
-                set tagList [$logview tag ranges $colorTag]
+                set tagList [$LogView tag ranges $colorTag]
                 set idx [expr [lsearch $tagList $seekFirst] / 2 + 1]
             } else {
                 incr idx $idxDelta
             }
             set seekText "$idx > "
-            $logview insert $seekFirst $seekText
-            set seekLast [$logview index "$seekFirst + [string length $seekText] chars"]
-            $logview tag add ${colorTag}Seek $seekFirst $seekLast
+            $LogView insert $seekFirst $seekText
+            set seekLast [$LogView index "$seekFirst + [string length $seekText] chars"]
+            $LogView tag add ${colorTag}Seek $seekFirst $seekLast
             set HighlightWord($colorTag) [lreplace $HighlightWord($colorTag) 1 1 $idx]
             set HighlightWord($colorTag) [lreplace $HighlightWord($colorTag) 3 3 {}]
             spotLight $seekFirst $seekLast $key
         }
-        $logview config -state disabled
+        $LogView config -state disabled
     }
 }
 
 proc nearHighlight {colorTag key idx} {
-    global logview WrapMode LineCount HighlightWord
+    global LogView WrapMode LineCount HighlightWord
     set w [lindex $HighlightWord($colorTag) 0]
     set insertIdx [$w index insert]
     set len [string length [$w get]]
@@ -1285,7 +1292,7 @@ proc nearHighlight {colorTag key idx} {
     } else {
         return
     }
-    set yportions [$logview yview]
+    set yportions [$LogView yview]
     set startPortion [lindex $yportions 0]
     set endPortion [lindex $yportions 1]
     set startLine [expr int(floor($LineCount * $startPortion))]
@@ -1303,12 +1310,12 @@ proc nearHighlight {colorTag key idx} {
 }
 
 proc spotLight {seekFirst seekLast key} {
-    global logview
-    $logview see "$seekLast + 5 chars"
+    global LogView
+    $LogView see "$seekLast + 5 chars"
     if {$key == "Up"} {
-        $logview see "$seekLast - 5 lines"
+        $LogView see "$seekLast - 5 lines"
     } else {
-        $logview see "$seekLast + 5 lines"
+        $LogView see "$seekLast + 5 lines"
     }
 }
 
@@ -1353,9 +1360,9 @@ proc addFilter {kind which} {
 }
 
 proc trackTail {} {
-    global logview TrackTail trackTailTask
+    global LogView TrackTail trackTailTask
     if {$TrackTail} {
-        after idle $logview see end
+        after idle $LogView see end
     }
     set trackTailTask ""
     incrementalHighlight
@@ -1415,11 +1422,11 @@ proc getColorAndSet {w} {
 }
 
 proc clearLogView {} {
-    global logview linenumview LineCount statusOne StartLabel LastLogLevel lineNumberLastCount
-    $logview config -state normal
-    $logview delete 1.0 end
-    # $logview insert 1.0 $StartLabel colorBlk
-    $logview config -state disabled
+    global LogView linenumview LineCount statusOne StartLabel LastLogLevel lineNumberLastCount
+    $LogView config -state normal
+    $LogView delete 1.0 end
+    # $LogView insert 1.0 $StartLabel colorBlk
+    $LogView config -state disabled
     
     # Clear line numbers and reset counter
     if {[info exists linenumview] && [winfo exists $linenumview]} {
@@ -1476,12 +1483,12 @@ proc escapeSpace {s} {
 }
 
 proc saveLines {{which "all"}} {
-    global logview LoadedFiles
+    global LogView LoadedFiles
     # default which==all
     set sdx "1.0"
     set edx "end"
     if {$which == "selected"} {
-        set rangenums [split [$logview tag ranges sel] " ."]
+        set rangenums [split [$LogView tag ranges sel] " ."]
         set sl [lindex $rangenums 0]
         set sc [lindex $rangenums 1]
         set el [lindex $rangenums 2]
@@ -1505,7 +1512,7 @@ proc saveLines {{which "all"}} {
     cleanSeekHighlight
     set wp [open $filename w]
     if {$wp != ""} {
-        set texts [$logview get $sdx $edx]
+        set texts [$LogView get $sdx $edx]
         puts $wp $texts
         close $wp
         addLoadedFiles $filename

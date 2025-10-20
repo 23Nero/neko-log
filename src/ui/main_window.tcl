@@ -517,7 +517,8 @@ pack [label $fsrch.highlight -text "Highlight:" -bg $dark_bg -fg $dark_fg] -side
 
 # Initialize color tags
 global LogLevelTags TextViewColorOptions
-set LogLevelTags [list colorBlk colorBlu colorGre colorOrg colorRed colorBlk colorBlk]
+# Map log levels to color tags: V D I W E A F
+set LogLevelTags [list colorBlk colorBlu colorGre colorOrg colorRed colorRed colorFat]
 set TextViewColorTag "colorTextView"
 
 # Load text color definitions
@@ -844,14 +845,14 @@ pack $r.l -anchor e -fill both -expand yes
 pack $r.s0 -anchor s -fill x
 
 # Set global reference
-global logview linenumview
+global LogView linenumview
 set logview $r.l
 set linenumview $r.linenum
 
 # Initialize cursor position and highlight
-$logview mark set insert 1.0
+$LogView mark set insert 1.0
 after 100 {
-    focus $logview
+    focus $LogView
     highlightCurrentLine
 }
 
@@ -861,10 +862,10 @@ after 100 {
 
 # Sync scrolling between line numbers and main text
 proc syncScroll {args} {
-    global logview linenumview
+    global LogView linenumview
     
     # Check if widgets exist
-    if {![info exists logview] || ![winfo exists $logview]} {
+    if {![info exists LogView] || ![winfo exists $LogView]} {
         return
     }
     if {![info exists linenumview] || ![winfo exists $linenumview]} {
@@ -872,13 +873,13 @@ proc syncScroll {args} {
     }
     
     # Scroll both widgets
-    eval $logview yview $args
+    eval $LogView yview $args
     eval $linenumview yview $args
 }
 
 # Sync scrollbar with both widgets
 proc syncScrollbar {first last} {
-    global logview linenumview
+    global LogView linenumview
     
     # Update scrollbar with the two fraction values
     if {[winfo exists .p.rf.s1]} {
@@ -886,7 +887,7 @@ proc syncScrollbar {first last} {
     }
     
     # Check if widgets exist before syncing
-    if {![info exists logview] || ![winfo exists $logview]} {
+    if {![info exists LogView] || ![winfo exists $LogView]} {
         return
     }
     if {![info exists linenumview] || ![winfo exists $linenumview]} {
@@ -894,7 +895,7 @@ proc syncScrollbar {first last} {
     }
     
     # Sync line number view
-    $linenumview yview moveto [lindex [$logview yview] 0]
+    $linenumview yview moveto [lindex [$LogView yview] 0]
     
     # Update mini-map if visible
     if {[info exists searchCurrentTab] && $searchCurrentTab eq "minimap"} {
@@ -922,12 +923,12 @@ proc updateLineNumbers {} {
 
 # Immediate line number update (internal use)
 proc updateLineNumbersNow {} {
-    global logview linenumview lineNumberUpdatePending lineNumberLastCount
+    global LogView linenumview lineNumberUpdatePending lineNumberLastCount
     
     set lineNumberUpdatePending 0
     
     # Check if widgets exist
-    if {![info exists logview] || ![winfo exists $logview]} {
+    if {![info exists LogView] || ![winfo exists $LogView]} {
         return
     }
     if {![info exists linenumview] || ![winfo exists $linenumview]} {
@@ -935,7 +936,7 @@ proc updateLineNumbersNow {} {
     }
     
     # Get total number of lines in log view
-    set totalLines [expr {int([$logview index end-1c])}]
+    set totalLines [expr {int([$LogView index end-1c])}]
     
     # Skip if line count hasn't changed significantly (optimization)
     if {$totalLines == $lineNumberLastCount} {
@@ -980,7 +981,7 @@ proc updateLineNumbersNow {} {
     $linenumview configure -state disabled
     
     # Sync scrolling
-    $linenumview yview moveto [lindex [$logview yview] 0]
+    $linenumview yview moveto [lindex [$LogView yview] 0]
 }
 
 # Force immediate line number update (for external use)
@@ -1007,21 +1008,21 @@ foreach colorTag [array names TextColorTags] {
     set colorOptions [buildColorOptions $fgcolor $bgcolor]
     
     puts "Configuring tag $colorTag: $colorOptions"
-    eval $logview tag config $colorTag $colorOptions
+    eval $LogView tag config $colorTag $colorOptions
 }
 
 # Configure current line highlighting tag (VSCode-style)
 # Using a more visible color for current line (like VSCode)
-$logview tag configure currentLine -background "#2a4661"
+$LogView tag configure currentLine -background "#2a4661"
 
 # Configure search-related tags with higher priority
-$logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
-$logview tag configure currentMatch -background "#4fc3f7" -foreground "#000000"
+$LogView tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
+$LogView tag configure currentMatch -background "#4fc3f7" -foreground "#000000"
 
 # Set tag priorities (lower tags drawn first, higher tags on top)
-$logview tag raise currentLine
-$logview tag raise searchHighlight
-$logview tag raise currentMatch
+$LogView tag raise currentLine
+$LogView tag raise searchHighlight
+$LogView tag raise currentMatch
 
 #------------------------------------------------------------------------------
 # Current Line Highlighting (VSCode-style)
@@ -1029,27 +1030,27 @@ $logview tag raise currentMatch
 
 # Procedure to highlight the current line
 proc highlightCurrentLine {} {
-    global logview
+    global LogView
     
     # Check if widget exists
-    if {![info exists logview] || ![winfo exists $logview]} {
+    if {![info exists LogView] || ![winfo exists $LogView]} {
         return
     }
     
     # Remove previous current line highlight
-    $logview tag remove currentLine 1.0 end
+    $LogView tag remove currentLine 1.0 end
     
     # Get current cursor position
-    set cursorPos [$logview index insert]
+    set cursorPos [$LogView index insert]
     set lineNum [lindex [split $cursorPos "."] 0]
     
     # Highlight the entire current line (including the newline)
     set lineStart "$lineNum.0"
     set lineEnd "$lineNum.end + 1 char"
-    $logview tag add currentLine $lineStart $lineEnd
+    $LogView tag add currentLine $lineStart $lineEnd
     
     # Make sure cursor is visible
-    $logview see insert
+    $LogView see insert
 }
 
 # Bind events to update current line highlight
@@ -1134,23 +1135,23 @@ menu .logmenu.fe -tearoff 0 -bg $dark_frame_bg -fg $dark_fg \
 .logmenu.fe add command -label "Thread by this line" -command "addFilter thread ex"
 
 # Bind context menu to right-click and middle-click
-bind $logview <3> {tk_popup .logmenu %X %Y}
-bind $logview <2> {tk_popup .logmenu %X %Y}
+bind $LogView <3> {tk_popup .logmenu %X %Y}
+bind $LogView <2> {tk_popup .logmenu %X %Y}
 
 #------------------------------------------------------------------------------
 # Log View Font Configuration
 #------------------------------------------------------------------------------
 
-$logview config -font $LogViewFontName
+$LogView config -font $LogViewFontName
 set LogViewFontSize [font config $LogViewFontName -size]
 set DefaultFontSize $LogViewFontSize
 
 # Platform-specific font zoom bindings (mouse wheel)
 if {$OS eq "Linux"} {
-    bind $logview <Control-Button-4> "+ changeFontSize LogViewFontName LogViewFontSize 1"
-    bind $logview <Control-Button-5> "+ changeFontSize LogViewFontName LogViewFontSize -1"
+    bind $LogView <Control-Button-4> "+ changeFontSize LogViewFontName LogViewFontSize 1"
+    bind $LogView <Control-Button-5> "+ changeFontSize LogViewFontName LogViewFontSize -1"
 } else {
-    bind $logview <Control-MouseWheel> "+ changeFontSize LogViewFontName LogViewFontSize %D"
+    bind $LogView <Control-MouseWheel> "+ changeFontSize LogViewFontName LogViewFontSize %D"
 }
 
 # VS Code-style keyboard shortcuts for zoom
@@ -1299,22 +1300,22 @@ proc formatLogColumns {logLine} {
     
     # Fast pattern matching with optimized regex
     # Format 1: Module UID PID TID Level Component: Message (full format with module)
-    if {[regexp {^([a-zA-Z]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module uid pid tid level component message]} {
+    if {[regexp {^([a-zA-Z]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEFA])\s+([^:]+):\s*(.*)} $logLine match module uid pid tid level component message]} {
         return [formatLogColumnsFast $module $uid $pid $tid $level $component $message]
     }
     
     # Format 2: UID PID TID Level Tag: Message (standard Android threadtime)
-    if {[regexp {^([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match uid pid tid level tag message]} {
+    if {[regexp {^([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEFA])\s+([^:]+):\s*(.*)} $logLine match uid pid tid level tag message]} {
         return [formatLogColumnsFast "" $uid $pid $tid $level $tag $message]
     }
     
     # Format 3: Module PID TID Level Component: Message (no UID)
-    if {[regexp {^([a-zA-Z]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module pid tid level component message]} {
+    if {[regexp {^([a-zA-Z]+)\s+([0-9]+)\s+([0-9]+)\s+([VDIWEFA])\s+([^:]+):\s*(.*)} $logLine match module pid tid level component message]} {
         return [formatLogColumnsFast $module "" $pid $tid $level $component $message]
     }
     
     # Format 4: PID TID Level Tag: Message (no UID)
-    if {[regexp {^([0-9]+)\s+([0-9]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match pid tid level tag message]} {
+    if {[regexp {^([0-9]+)\s+([0-9]+)\s+([VDIWEFA])\s+([^:]+):\s*(.*)} $logLine match pid tid level tag message]} {
         set result ""
         
         # Add PID if enabled
@@ -1336,7 +1337,7 @@ proc formatLogColumns {logLine} {
     }
     
     # Format 5: Just Level Tag: Message (simple format)
-    if {[regexp {^([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
+    if {[regexp {^([VDIWEFA])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
         set formattedLevel [format "%-3s" $level]
         set formattedTag [format "%-20s" $tag]
         
@@ -1345,7 +1346,7 @@ proc formatLogColumns {logLine} {
     
     # Format 6: Handle lines that don't match standard patterns
     # Try to extract level and tag from any line
-    if {[regexp {([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
+    if {[regexp {([VDIWEFA])\s+([^:]+):\s*(.*)} $logLine match level tag message]} {
         # Trim extra spaces from tag name
         set tag [string trim $tag]
         set formattedLevel [format "%-3s" $level]
@@ -1355,7 +1356,7 @@ proc formatLogColumns {logLine} {
     }
     
     # Format 7: Handle lines with module but no PID/TID (like "radio D Component: Message")
-    if {[regexp {^([a-zA-Z]+)\s+([VDIWEF])\s+([^:]+):\s*(.*)} $logLine match module level component message]} {
+    if {[regexp {^([a-zA-Z]+)\s+([VDIWEFA])\s+([^:]+):\s*(.*)} $logLine match module level component message]} {
         # Trim extra spaces from component name
         set component [string trim $component]
         set result ""
@@ -1533,7 +1534,7 @@ proc findNext {} {
     }
     
     # Get current cursor position (line number)
-    set cursorPos [$logview index insert]
+    set cursorPos [$LogView index insert]
     set currentLine [lindex [split $cursorPos "."] 0]
     
     # Find the nearest match after current position (VS Code style)
@@ -1594,7 +1595,7 @@ proc findPrevious {} {
     }
     
     # Get current cursor position (line number)
-    set cursorPos [$logview index insert]
+    set cursorPos [$LogView index insert]
     set currentLine [lindex [split $cursorPos "."] 0]
     
     # Find the nearest match before current position (VS Code style)
@@ -1634,7 +1635,7 @@ proc performSearch {} {
     global searchText searchResults logview
     
     # Get all text from logview
-    set allText [$logview get 1.0 end]
+    set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     
     # Find all matches (case-insensitive)
@@ -1659,15 +1660,15 @@ proc highlightAllMatches {} {
     global searchText logview
     
     # Clear previous highlights
-    $logview tag remove searchHighlight 1.0 end
-    $logview tag remove currentMatch 1.0 end
+    $LogView tag remove searchHighlight 1.0 end
+    $LogView tag remove currentMatch 1.0 end
     
     if {$searchText eq ""} {
         return
     }
     
     # Get all text
-    set allText [$logview get 1.0 end]
+    set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     
     set lineNum 1
@@ -1683,7 +1684,7 @@ proc highlightAllMatches {} {
             set matchEnd "$lineNum.[expr {$pos + [string length $searchText]}]"
             
             # Add search highlight tag
-            $logview tag add searchHighlight $matchStart $matchEnd
+            $LogView tag add searchHighlight $matchStart $matchEnd
             
             set start [expr {$pos + 1}]
         }
@@ -1693,38 +1694,38 @@ proc highlightAllMatches {} {
 
 # Jump to specific line with enhanced highlighting
 proc jumpToLine {lineNum} {
-    global logview
+    global LogView
     
     # Calculate line position
     set lineStart "$lineNum.0"
     set lineEnd "$lineNum.end"
     
     # Clear previous current match highlights
-    $logview tag remove currentMatch 1.0 end
+    $LogView tag remove currentMatch 1.0 end
     
     # Add current match highlight to entire line
-    $logview tag add currentMatch $lineStart $lineEnd
+    $LogView tag add currentMatch $lineStart $lineEnd
     
     # Move cursor to the line
-    $logview mark set insert $lineStart
+    $LogView mark set insert $lineStart
     
     # Scroll to line
-    $logview see $lineStart
+    $LogView see $lineStart
     
     # Update current line highlight
     highlightCurrentLine
     
     # Focus on logview
-    focus $logview
+    focus $LogView
 }
 
 # Clear search highlights
 proc clearSearch {} {
-    global logview searchText lastSearchText searchResults currentSearchIndex
+    global LogView searchText lastSearchText searchResults currentSearchIndex
     
     # Clear all highlights
-    $logview tag remove searchHighlight 1.0 end
-    $logview tag remove currentMatch 1.0 end
+    $LogView tag remove searchHighlight 1.0 end
+    $LogView tag remove currentMatch 1.0 end
     
     # Reset search
     set searchText ""
@@ -1962,7 +1963,7 @@ proc searchPanelFindNext {} {
     }
     
     # Get current cursor position
-    set cursorPos [$logview index insert]
+    set cursorPos [$LogView index insert]
     set currentLine [lindex [split $cursorPos "."] 0]
     
     # Find next match
@@ -2005,7 +2006,7 @@ proc searchPanelFindPrevious {} {
     }
     
     # Get current cursor position
-    set cursorPos [$logview index insert]
+    set cursorPos [$LogView index insert]
     set currentLine [lindex [split $cursorPos "."] 0]
     
     # Find previous match
@@ -2043,7 +2044,7 @@ proc searchPanelPerformSearch {} {
     }
     
     # Get all text from logview
-    set allText [$logview get 1.0 end]
+    set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     
     # Prepare search pattern
@@ -2092,19 +2093,19 @@ proc searchPanelHighlightMatches {} {
     global searchPanelText logview searchPanelCaseSensitive
     
     # Clear previous highlights
-    $logview tag remove searchPanelHighlight 1.0 end
-    $logview tag remove searchPanelCurrentMatch 1.0 end
+    $LogView tag remove searchPanelHighlight 1.0 end
+    $LogView tag remove searchPanelCurrentMatch 1.0 end
     
     if {$searchPanelText eq ""} {
         return
     }
     
     # Configure highlight tags
-    $logview tag configure searchPanelHighlight -background "#ffeb3b" -foreground "#000000"
-    $logview tag configure searchPanelCurrentMatch -background "#4fc3f7" -foreground "#000000"
+    $LogView tag configure searchPanelHighlight -background "#ffeb3b" -foreground "#000000"
+    $LogView tag configure searchPanelCurrentMatch -background "#4fc3f7" -foreground "#000000"
     
     # Get all text
-    set allText [$logview get 1.0 end]
+    set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     
     set lineNum 1
@@ -2127,7 +2128,7 @@ proc searchPanelHighlightMatches {} {
             set matchEnd "$lineNum.[expr {$pos + [string length $searchPanelText]}]"
             
             # Add search highlight tag
-            $logview tag add searchPanelHighlight $matchStart $matchEnd
+            $LogView tag add searchPanelHighlight $matchStart $matchEnd
             
             set start [expr {$pos + 1}]
         }
@@ -2135,8 +2136,8 @@ proc searchPanelHighlightMatches {} {
     }
     
     # Set tag priorities
-    $logview tag raise searchPanelHighlight
-    $logview tag raise searchPanelCurrentMatch
+    $LogView tag raise searchPanelHighlight
+    $LogView tag raise searchPanelCurrentMatch
 }
 
 # Jump to search result
@@ -2149,22 +2150,22 @@ proc searchPanelJumpToResult {} {
         set lineEnd "$targetLine.end"
         
         # Clear previous current match highlights
-        $logview tag remove searchPanelCurrentMatch 1.0 end
+        $LogView tag remove searchPanelCurrentMatch 1.0 end
         
         # Add current match highlight to entire line
-        $logview tag add searchPanelCurrentMatch $lineStart $lineEnd
+        $LogView tag add searchPanelCurrentMatch $lineStart $lineEnd
         
         # Move cursor to the line
-        $logview mark set insert $lineStart
+        $LogView mark set insert $lineStart
         
         # Scroll to line
-        $logview see $lineStart
+        $LogView see $lineStart
         
         # Update current line highlight
         highlightCurrentLine
         
         # Focus on logview
-        focus $logview
+        focus $LogView
         
         # Update listbox selection
         .p.search_panel.results.list_view.list selection clear 0 end
@@ -2188,7 +2189,7 @@ proc searchPanelUpdateStatus {} {
         
         # Get current line number
         set currentLineNum [lindex $searchPanelResults $searchPanelCurrentIndex]
-        set totalLines [expr {int([$logview index end-1c])}]
+        set totalLines [expr {int([$LogView index end-1c])}]
         
         .p.search_panel.results.status configure -text "$current of $total matches (Line $currentLineNum/$totalLines)"
     } else {
@@ -2228,13 +2229,13 @@ proc showSearchTab {tab} {
 
 # Update mini-map view
 proc updateMiniMap {} {
-    global logview searchPanelText searchPanelCaseSensitive
+    global LogView searchPanelText searchPanelCaseSensitive
     
     set canvas .p.search_panel.results.minimap_view.canvas
     $canvas delete all
     
     # Get all text from logview
-    set allText [$logview get 1.0 end]
+    set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     set totalLines [llength $lines]
     
@@ -2282,13 +2283,14 @@ proc updateMiniMap {} {
         }
         
         # Different colors for different log levels
-        if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEF])} $line match level]} {
+        if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEFA])} $line match level]} {
             switch $level {
                 "E" { set lineColor "#ff4444" }  ;# Red for errors
                 "W" { set lineColor "#ffaa00" }  ;# Orange for warnings
                 "I" { set lineColor "#44ff44" }  ;# Green for info
                 "D" { set lineColor "#4488ff" }  ;# Blue for debug
                 "V" { set lineColor "#888888" }  ;# Gray for verbose
+                "A" { set lineColor "#ff6600" }  ;# Orange-red for assert
                 "F" { set lineColor "#ff0000" }  ;# Bright red for fatal
             }
         }
@@ -2318,13 +2320,13 @@ proc updateMiniMap {} {
 
 # Update mini-map scrollbar
 proc updateMiniMapScrollbar {} {
-    global logview
+    global LogView
     
     set canvas .p.search_panel.results.minimap_view.canvas
     set scrollbar .p.search_panel.results.minimap_view.scroll
     
     # Get current view position from main log view
-    set logViewport [$logview yview]
+    set logViewport [$LogView yview]
     set logFirst [lindex $logViewport 0]
     set logLast [lindex $logViewport 1]
     
@@ -2364,13 +2366,13 @@ proc drawViewportIndicator {first last} {
 
 # Mini-map scroll command
 proc minimapScroll {args} {
-    global logview
+    global LogView
     
     # Scroll main log view
-    eval $logview yview $args
+    eval $LogView yview $args
     
     # Update mini-map viewport indicator
-    set logViewport [$logview yview]
+    set logViewport [$LogView yview]
     set logFirst [lindex $logViewport 0]
     set logLast [lindex $logViewport 1]
     drawViewportIndicator $logFirst $logLast
@@ -2378,7 +2380,7 @@ proc minimapScroll {args} {
 
 # Handle mini-map click
 proc minimapClick {x y} {
-    global logview
+    global LogView
     
     set canvas .p.search_panel.results.minimap_view.canvas
     set scrollbar .p.search_panel.results.minimap_view.scroll
@@ -2396,11 +2398,11 @@ proc minimapClick {x y} {
         set targetFraction [expr {$clickY / $totalHeight}]
         
         # Jump to that position in main log view
-        set totalLines [expr {int([$logview index end-1c])}]
+        set totalLines [expr {int([$LogView index end-1c])}]
         set targetLine [expr {int($targetFraction * $totalLines)}]
         if {$targetLine < 1} { set targetLine 1 }
         if {$targetLine > $totalLines} { set targetLine $totalLines }
-        $logview see $targetLine.0
+        $LogView see $targetLine.0
         
         # Update mini-map
         updateMiniMapScrollbar
@@ -2409,10 +2411,10 @@ proc minimapClick {x y} {
 
 # Mini-map navigation up
 proc minimapNavigateUp {} {
-    global logview
+    global LogView
     
     # Scroll up by one page in main log view
-    $logview yview scroll -1 pages
+    $LogView yview scroll -1 pages
     
     # Update mini-map
     updateMiniMapScrollbar
@@ -2420,10 +2422,10 @@ proc minimapNavigateUp {} {
 
 # Mini-map navigation down  
 proc minimapNavigateDown {} {
-    global logview
+    global LogView
     
     # Scroll down by one page in main log view
-    $logview yview scroll 1 pages
+    $LogView yview scroll 1 pages
     
     # Update mini-map
     updateMiniMapScrollbar
@@ -2441,8 +2443,8 @@ proc searchPanelClear {} {
     .p.search_panel.results.status configure -text "No search performed"
     
     # Clear highlights
-    $logview tag remove searchPanelHighlight 1.0 end
-    $logview tag remove searchPanelCurrentMatch 1.0 end
+    $LogView tag remove searchPanelHighlight 1.0 end
+    $LogView tag remove searchPanelCurrentMatch 1.0 end
     
     # Update mini-map if visible
     if {$searchCurrentTab eq "minimap"} {

@@ -1,11 +1,18 @@
 # ColorTagName foregroundColor backgroundColor
 :TextColorTags
 # log level colors (Do Not Modify)
-colorBlk white
-colorBlu lightblue
-colorGre chartreuse3
-colorOrg orange
-colorRed red
+# V - Verbose: Light gray
+colorBlk #cccccc
+# D - Debug: Blue
+colorBlu #4a90e2
+# I - Info: Green  
+colorGre #50c878
+# W - Warning: Orange
+colorOrg #ff8c00
+# E - Error: Red
+colorRed #ff4444
+# F - Fatal: Bright red
+colorFat #ff0000
 # search highlight colors (manual add OK)
 color1Lbl black lightblue
 color2AQm black aquamarine1

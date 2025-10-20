@@ -107,10 +107,10 @@ namespace eval ::LogCatch::Performance {
     # Fast log level detection
     proc getLogLevelFast {line} {
         # Optimized regex for common patterns
-        if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEF])} $line match level]} {
+        if {[regexp {^[0-9-]+\s+[0-9:]+\s+[0-9.]+\s+([VDIWEFA])} $line match level]} {
             return $level
         }
-        if {[regexp {^([VDIWEF])\s+} $line match level]} {
+        if {[regexp {^([VDIWEFA])\s+} $line match level]} {
             return $level
         }
         return "V"
@@ -275,11 +275,11 @@ namespace eval ::LogCatch::Performance {
         variable Config
         
         if {!$Config(enableBatching)} {
-            return [updateUIIndividually $logview $lines]
+            return [updateUIIndividually $LogView $lines]
         }
         
         # Batch UI update
-        $logview config -state normal
+        $LogView config -state normal
         
         set batchText ""
         set batchTags {}
@@ -293,8 +293,8 @@ namespace eval ::LogCatch::Performance {
         }
         
         # Single insert operation
-        $logview insert end $batchText $batchTags
-        $logview config -state disabled
+        $LogView insert end $batchText $batchTags
+        $LogView config -state disabled
         
         # Update status less frequently
         updateStatusOptimized
@@ -302,16 +302,16 @@ namespace eval ::LogCatch::Performance {
     
     # Individual UI update (fallback)
     proc updateUIIndividually {logview lines} {
-        $logview config -state normal
+        $LogView config -state normal
         
         foreach lineData $lines {
             set displayLine [lindex $lineData 0]
             set tag [lindex $lineData 1]
             
-            $logview insert end "$displayLine\n" $tag
+            $LogView insert end "$displayLine\n" $tag
         }
         
-        $logview config -state disabled
+        $LogView config -state disabled
         updateStatusOptimized
     }
     

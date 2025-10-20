@@ -103,7 +103,7 @@ proc findNext {} {
     }
     
     # Get current cursor position (line number)
-    set cursorPos [$logview index insert]
+    set cursorPos [$LogView index insert]
     set currentLine [lindex [split $cursorPos "."] 0]
     
     # Find the nearest match after current position (VS Code style)
@@ -152,7 +152,7 @@ proc findPrevious {} {
     }
     
     # Get current cursor position (line number)
-    set cursorPos [$logview index insert]
+    set cursorPos [$LogView index insert]
     set currentLine [lindex [split $cursorPos "."] 0]
     
     # Find the nearest match before current position (VS Code style)
@@ -187,7 +187,7 @@ proc performEnhancedSearch {} {
     global searchText searchResults logview
     
     # Get all text from logview
-    set allText [$logview get 1.0 end]
+    set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     
     # Find all matches
@@ -210,11 +210,11 @@ proc highlightAllMatches {} {
     global searchText logview
     
     # Clear previous highlights
-    $logview tag remove searchHighlight 1.0 end
-    $logview tag remove currentMatch 1.0 end
+    $LogView tag remove searchHighlight 1.0 end
+    $LogView tag remove currentMatch 1.0 end
     
     # Get all text
-    set allText [$logview get 1.0 end]
+    set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     
     set lineNum 1
@@ -228,8 +228,8 @@ proc highlightAllMatches {} {
                 set matchEnd "$lineNum.[expr {$pos + [string length $searchText]}]"
                 
                 # Add search highlight tag
-                $logview tag add searchHighlight $matchStart $matchEnd
-                $logview tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
+                $LogView tag add searchHighlight $matchStart $matchEnd
+                $LogView tag configure searchHighlight -background "#ffeb3b" -foreground "#000000"
                 
                 set start [expr {$pos + 1}]
             }
@@ -240,33 +240,33 @@ proc highlightAllMatches {} {
 
 # Enhanced jump to line with current match highlighting
 proc jumpToLineEnhanced {lineNum} {
-    global logview
+    global LogView
     
     # Calculate line position
     set lineStart "$lineNum.0"
     set lineEnd "$lineNum.end"
     
     # Clear previous current match highlights
-    $logview tag remove currentMatch 1.0 end
+    $LogView tag remove currentMatch 1.0 end
     
     # Add current match highlight to entire line
-    $logview tag add currentMatch $lineStart $lineEnd
-    $logview tag configure currentMatch -background "#4fc3f7" -foreground "#000000"
+    $LogView tag add currentMatch $lineStart $lineEnd
+    $LogView tag configure currentMatch -background "#4fc3f7" -foreground "#000000"
     
     # Scroll to line
-    $logview see $lineStart
+    $LogView see $lineStart
     
     # Focus on logview
-    focus $logview
+    focus $LogView
 }
 
 # Enhanced clear search
 proc clearSearch {} {
-    global logview searchText searchResults currentSearchIndex
+    global LogView searchText searchResults currentSearchIndex
     
     # Clear all highlights
-    $logview tag remove searchHighlight 1.0 end
-    $logview tag remove currentMatch 1.0 end
+    $LogView tag remove searchHighlight 1.0 end
+    $LogView tag remove currentMatch 1.0 end
     
     # Reset search
     set searchText ""
