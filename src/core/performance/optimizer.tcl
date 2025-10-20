@@ -33,10 +33,10 @@ namespace eval ::LogCatch::Performance {
         variable Config
         variable State
         
-        # Set optimal configuration
-        set Config(batchSize) 100
-        set Config(updateInterval) 50
-        set Config(maxBufferSize) 2000
+        # Set optimal configuration for real-time performance
+        set Config(batchSize) 200
+        set Config(updateInterval) 25
+        set Config(maxBufferSize) 5000
         set Config(enableBatching) 1
         set Config(enableAsyncProcessing) 1
         set Config(enableSmartFiltering) 1

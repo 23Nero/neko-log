@@ -14,14 +14,14 @@ namespace eval ::LogCatch::Constants {
     variable CONST_MODEL "ro.product.model"
     variable CONST_VERSION "ro.build.version.release"
     
-    # Buffer and display settings
-    variable MAX_ROW 2500
-    variable LOAD_BUFFER_SIZE 2048
+    # Buffer and display settings (optimized for real-time performance)
+    variable MAX_ROW 5000
+    variable LOAD_BUFFER_SIZE 8192
     
-    # Timing
-    variable AUTO_HIGHLIGHT_DELAY 1111
-    variable POLLING_UPDATE_INTERVAL 512
-    variable TRACK_TAIL_DELAY 200
+    # Timing (optimized for real-time performance)
+    variable AUTO_HIGHLIGHT_DELAY 500
+    variable POLLING_UPDATE_INTERVAL 100
+    variable TRACK_TAIL_DELAY 50
     
     # UI Labels
     variable WAITING_LABEL "Waiting..."

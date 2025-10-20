@@ -142,10 +142,10 @@ proc loadBuffer {fd} {
 
     pollingUpdateOptimized
 
-    # Optimized batch processing
+    # Optimized batch processing for real-time performance
     set batchLines {}
     set batchCount 0
-    set maxBatchSize 100
+    set maxBatchSize 200
     
     time {
         while {[set stat [readLineOptimized $fd batchLines batchCount maxBatchSize]] >= 0} {
@@ -236,6 +236,11 @@ proc readLineOptimized {fd batchLinesVar batchCountVar maxBatchSize} {
     set cnt [gets $fd line]
     
     if {$cnt >= 0} {
+        # Smart filtering for performance
+        if {[shouldSkipLine $line]} {
+            return $cnt
+        }
+        
         # Fast level check
         set loglevel [getLogLevelFast "$line"]
         if {[isLevelAcceptedFast $loglevel]} {
@@ -267,6 +272,21 @@ proc getLogLevelFast {line} {
         return $level
     }
     return "V"
+}
+
+# Smart filtering to skip repetitive logs
+proc shouldSkipLine {line} {
+    # Skip very repetitive logs that slow down performance
+    if {[regexp {ProxDebug-Kernel.*QTimer read} $line]} {
+        return 1
+    }
+    if {[regexp {PID_CONTROLLER.*output} $line]} {
+        return 1
+    }
+    if {[regexp {sensors_ssc_ioctl.*cmd} $line]} {
+        return 1
+    }
+    return 0
 }
 
 # Fast level acceptance check
@@ -349,13 +369,10 @@ proc processBatchOptimized {batchLines} {
         set displayLine [lindex $lineData 0]
         set tag [lindex $lineData 1]
         
-        append batchText "$displayLine\n"
-        lappend batchTags $tag
+        # Insert each line individually with its own tag
+        $LogView insert end "$displayLine\n" $tag
         incr LineCount
     }
-    
-    # Single insert operation
-    $LogView insert end $batchText $batchTags
     $LogView config -state disabled
     
     # Update status
@@ -387,13 +404,13 @@ proc updateViewOptimized {} {
     if {"$trackTailTask" != ""} {
         after cancel $trackTailTask
     }
-    set trackTailTask [after 100 trackTail]
+    set trackTailTask [after 50 trackTail]
 
-    # Less frequent UI updates for better performance
-    # No line number updates during loading for maximum speed
-    if {[expr $LineCount % 500] == 0} {
+    # Optimized UI updates for real-time performance
+    # Reduce update frequency for better speed
+    if {[expr $LineCount % 1000] == 0} {
         update idletasks
-    } elseif {[expr $LineCount % 100] == 0} {
+    } elseif {[expr $LineCount % 200] == 0} {
         after idle {update idletasks}
     }
 }
