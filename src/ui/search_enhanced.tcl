@@ -86,7 +86,7 @@ proc closeSearchDialog {} {
 
 # Find next match with enhanced highlighting
 proc findNext {} {
-    global searchText searchResults currentSearchIndex logview
+    global searchText searchResults currentSearchIndex LogView
     
     if {$searchText eq ""} {
         return
@@ -135,7 +135,7 @@ proc findNext {} {
 
 # Find previous match
 proc findPrevious {} {
-    global searchText searchResults currentSearchIndex logview
+    global searchText searchResults currentSearchIndex LogView
     
     if {$searchText eq ""} {
         return
@@ -184,7 +184,7 @@ proc findPrevious {} {
 
 # Enhanced search with full highlighting
 proc performEnhancedSearch {} {
-    global searchText searchResults logview
+    global searchText searchResults LogView
     
     # Get all text from logview
     set allText [$LogView get 1.0 end]
@@ -207,7 +207,7 @@ proc performEnhancedSearch {} {
 
 # Highlight all search matches
 proc highlightAllMatches {} {
-    global searchText logview
+    global searchText LogView
     
     # Clear previous highlights
     $LogView tag remove searchHighlight 1.0 end

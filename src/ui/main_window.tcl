@@ -1510,7 +1510,7 @@ proc closeSearchDialog {} {
 
 # Find next occurrence
 proc findNext {} {
-    global searchText lastSearchText searchResults currentSearchIndex logview
+    global searchText lastSearchText searchResults currentSearchIndex LogView
     
     if {$searchText eq ""} {
         return
@@ -1571,7 +1571,7 @@ proc findNext {} {
 
 # Find previous occurrence
 proc findPrevious {} {
-    global searchText lastSearchText searchResults currentSearchIndex logview
+    global searchText lastSearchText searchResults currentSearchIndex LogView
     
     if {$searchText eq ""} {
         return
@@ -1632,9 +1632,9 @@ proc findPrevious {} {
 
 # Perform search and cache results with enhanced highlighting
 proc performSearch {} {
-    global searchText searchResults logview
+    global searchText searchResults LogView
     
-    # Get all text from logview
+    # Get all text from LogView
     set allText [$LogView get 1.0 end]
     set lines [split $allText "\n"]
     
@@ -1657,7 +1657,7 @@ proc performSearch {} {
 
 # Highlight all search matches (improved)
 proc highlightAllMatches {} {
-    global searchText logview
+    global searchText LogView
     
     # Clear previous highlights
     $LogView tag remove searchHighlight 1.0 end
@@ -1947,7 +1947,7 @@ proc toggleSearchPanel {} {
 
 # Search panel find next
 proc searchPanelFindNext {} {
-    global searchPanelText searchPanelResults searchPanelCurrentIndex logview
+    global searchPanelText searchPanelResults searchPanelCurrentIndex LogView
     
     if {$searchPanelText eq ""} {
         return
@@ -1990,7 +1990,7 @@ proc searchPanelFindNext {} {
 
 # Search panel find previous
 proc searchPanelFindPrevious {} {
-    global searchPanelText searchPanelResults searchPanelCurrentIndex logview
+    global searchPanelText searchPanelResults searchPanelCurrentIndex LogView
     
     if {$searchPanelText eq ""} {
         return
@@ -2033,7 +2033,7 @@ proc searchPanelFindPrevious {} {
 
 # Perform search and update results
 proc searchPanelPerformSearch {} {
-    global searchPanelText searchPanelResults searchPanelCaseSensitive searchPanelWholeWord searchCurrentTab logview
+    global searchPanelText searchPanelResults searchPanelCaseSensitive searchPanelWholeWord searchCurrentTab LogView
     
     set searchPanelResults {}
     .p.search_panel.results.list_view.list delete 0 end
@@ -2090,7 +2090,7 @@ proc searchPanelPerformSearch {} {
 
 # Highlight search matches
 proc searchPanelHighlightMatches {} {
-    global searchPanelText logview searchPanelCaseSensitive
+    global searchPanelText LogView searchPanelCaseSensitive
     
     # Clear previous highlights
     $LogView tag remove searchPanelHighlight 1.0 end
@@ -2142,7 +2142,7 @@ proc searchPanelHighlightMatches {} {
 
 # Jump to search result
 proc searchPanelJumpToResult {} {
-    global searchPanelResults searchPanelCurrentIndex searchCurrentTab logview
+    global searchPanelResults searchPanelCurrentIndex searchCurrentTab LogView
     
     if {$searchPanelCurrentIndex >= 0 && $searchPanelCurrentIndex < [llength $searchPanelResults]} {
         set targetLine [lindex $searchPanelResults $searchPanelCurrentIndex]
@@ -2181,7 +2181,7 @@ proc searchPanelJumpToResult {} {
 
 # Update search panel status
 proc searchPanelUpdateStatus {} {
-    global searchPanelResults searchPanelCurrentIndex logview
+    global searchPanelResults searchPanelCurrentIndex LogView
     
     if {[llength $searchPanelResults] > 0} {
         set current [expr {$searchPanelCurrentIndex + 1}]

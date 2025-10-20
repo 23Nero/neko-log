@@ -132,7 +132,7 @@ proc delayedNextSource {} {
 }
 
 proc loadBuffer {fd} {
-    global PollingUpdateTask logview Loading
+    global PollingUpdateTask LogView Loading
 
     fileevent $fd r ""
 
@@ -1162,7 +1162,7 @@ proc searchAuto {w wentry {reverse ""}} {
 }
 
 proc highlightWord {colorTag {word ""}} {
-    global HighlightWord logview
+    global HighlightWord LogView
     set wentry [lindex $HighlightWord($colorTag) 0]
     set word [$wentry get]
 
